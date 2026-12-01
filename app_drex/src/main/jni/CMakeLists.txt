@@ -53,7 +53,8 @@ add_library(drexrt SHARED
 target_include_directories(drexrt PRIVATE .)
 target_link_libraries(drexrt PRIVATE log drexexec)
 
-add_library(drexawt SHARED
+# Both bundled Cacio toolkits load libmojoawt.so by filename.
+add_library(mojoawt SHARED
 		awt/awt.c
 		awt/awt_window.c
 		awt/awt_util.c
@@ -62,7 +63,7 @@ add_library(drexawt SHARED
         awt/awt_mapper.c
 )
 
-target_link_libraries(drexawt PRIVATE android log)
+target_link_libraries(mojoawt PRIVATE android log)
 
 add_library(awt_headless SHARED 
 	awt_xawt/dummy.c

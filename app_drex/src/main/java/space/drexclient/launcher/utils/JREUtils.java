@@ -173,6 +173,6 @@ public class JREUtils {
     public static native void setLibraryOverrides(String basePath, String overridelibs);
     static {
         System.loadLibrary("drexrt");
-        System.loadLibrary("drexawt");
+        System.loadLibrary("mojoawt");
     }
 }

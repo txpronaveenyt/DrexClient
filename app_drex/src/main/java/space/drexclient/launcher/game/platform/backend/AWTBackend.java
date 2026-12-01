@@ -9,7 +9,7 @@ import space.drexclient.launcher.game.platform.Platform;
 
 public class AWTBackend implements PlatformBackend {
     static {
-        System.loadLibrary("drexawt");
+        System.loadLibrary("mojoawt");
     }
 
     @Override

@@ -10,13 +10,3 @@ app_drex/.cxx/
 .vs/
 /curseforge_key.txt
 /app_drex/libs/ltw-release.aar
-
-/drexclient-source.zip
-.env
-.env.*
-*.jks
-*.keystore
-local.properties
-.gradle/
-**/build/
-node_modules/
