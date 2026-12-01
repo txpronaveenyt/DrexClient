@@ -1,35 +1,27 @@
-<H1 align="center">DrexClient 1.24</H1>
+<p align="center">
+  <img src="app_drex/src/main/ic_launcher-playstore.png" width="96" alt="DrexClient logo">
+</p>
 
-[Discord](https://discord.gg/mX9GKVnJZA) · [Website](https://DrexClient.fun)
+<h1 align="center">DrexClient</h1>
+<p align="center">Minecraft: Java Edition on Android</p>
+<p align="center">
+  <a href="https://DrexClient.fun">Website</a> ·
+  <a href="https://discord.gg/mX9GKVnJZA">Discord</a> ·
+  <a href="README_RU.md">Русский</a>
+</p>
 
-<a href="./README_RU.md">Readme на русском</a>
+DrexClient 1.24 is an Android launcher built on MojoLauncher and inspired by Fast Client. Pick a Minecraft instance from the launcher, play with touch controls, and keep your FPS and coordinates in view while you explore.
 
-<img src="./app_drex/src/main/ic_launcher-playstore.png" align="left" width="150" height="150" alt="DrexClient logo">
+<!-- Insert the launcher home screenshot here, followed by the in-game screenshot. -->
 
+## Playing with DrexClient
 
-* DrexClient is a launcher, based on [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher), that allows you to play Minecraft: Java Edition on your Android device!
+- **Instances** keep your Minecraft setups separate, so you can switch between vanilla and modded games.
+- **Mod support** includes Fabric and Forge, plus modpack imports from Modrinth and CurseForge.
+- **In-game HUD** shows FPS and coordinates while you play. GUI scaling lets you adjust how much space the interface takes up on your screen.
+- **Loading screen** features the animated DrexClient logo as the game starts.
 
-* It can run almost every version of Minecraft, allowing you to use .jar only installers to install modloaders such as [Forge](https://files.minecraftforge.net/) and [Fabric](http://fabricmc.net/) and mods like [OptiFine](https://optifine.net).
-
-## Navigation
-- [Introduction](#introduction)
-- [Getting DrexClient](#getting-drexclient)
-- [Building](#building) 
-- [Current roadmap](#current-roadmap) 
-- [License](#license) 
-- [Contributing](#contributing) 
-- [Credits & Third party components and their licenses](#credits)
-
-## Introduction 
-* DrexClient is a Minecraft: Java Edition launcher for Android based on [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)
-* This launcher can launch almost all available Minecraft versions ranging from rd-132211 to 26.x snapshots (including Combat Test versions). 
-* Modding via Forge and Fabric are also supported. 
-
-## Getting DrexClient
-
-[DrexClient](https://DrexClient.fun) · [Discord](https://discord.gg/mX9GKVnJZA)
-
-## Building   
+## Build from source 
 * Build the launcher (it will automatically download all required components)
 ```
 ./gradlew :app_drex:assembleDebug
@@ -38,7 +30,10 @@ If you are building on Windows:
 * Replace `./gradlew` with `.\gradlew.bat`
 * Make sure `drexexec`, `sdl`, `glfw` are symlinked into `app_drex/src/main/jni/`
 
-## Current roadmap
+<details>
+<summary>Roadmap and known issues</summary>
+
+### Current roadmap
 - [x] Instance system in favor of profiles
 - [x] Out-of-the box 1.21.5 support
 - [x] mrpack/CurseForge zip import
@@ -50,10 +45,12 @@ If you are building on Windows:
 - [ ] Vintage Story support
 - [ ] Implement common native library standard
 
-## Known Issues
+### Known issues
 - Some physical mice may have very slow mouse speed
 - On Holy GL4ES, large texture atlases may be distorted (resulting in stretched/blocky textures in modpacks)
 - Probably more, that's why we have a bug tracker ;) 
+
+</details>
 
 ## License
 - MojoLauncher is licensed under [GNU LGPLv3](https://github.com/MojoLauncher/MojoLauncher/blob/v3_openjdk/LICENSE).
