@@ -12,7 +12,39 @@
 
 DrexClient 1.24 is an Android launcher built on MojoLauncher and inspired by Fast Client. Pick a Minecraft instance from the launcher, play with touch controls, and keep your FPS and coordinates in view while you explore.
 
-<!-- Insert the launcher home screenshot here, followed by the in-game screenshot. -->
+<!-- drex-gallery-start -->
+## Inside DrexClient
+
+### Home
+
+![DrexClient home screen with the game modes and player preview](does/screenshots/s1home.jpg)
+
+Start a **Singleplayer** world or open **Multiplayer** to join a server. Your player preview appears beside the main menu, with **Cosmetics** and **Mods** just below the two game modes.
+
+### Drex Settings
+
+![Drex Settings showing the FPS widget enabled](does/screenshots/s2ds.jpg)
+
+Choose what you want to see while playing. Turn on **FPS** to check your frame rate, **Coordinates** and **Direction** for exploring, or **Ping** for multiplayer. Browse the HUD, World and Network tabs, or search for a widget by name.
+
+### World Map
+
+![World map showing explored terrain, a coastline and the player marker](does/screenshots/s3m.jpg)
+
+Open the map to see where the ice meets the coast and how far the land stretches beyond your position. Use the arrows to pan, **+** and **−** to zoom, and **Center** to bring the view back to your player.
+
+### Places
+
+![Add place screen with a name field, coordinates, an icon selector and marker colors](does/screenshots/s4p.jpg)
+
+Save the entrance to a cave, your base, or a village you want to visit again. In **Add place**, give the location a name, check its X, Y and Z coordinates, then choose an icon and color. Select **Save place** when you're done.
+
+### Waypoints in Game
+
+![A waypoint named test way1 visible 36 metres away across the ice](does/screenshots/s5w.jpg)
+
+Once you're back in the world, the marker shows the saved place's **name and distance** over the terrain. In this shot, **test way1** is **36 m** away across the ice. You can follow it while keeping the minimap and touch controls in view.
+<!-- drex-gallery-end -->
 
 ## Playing with DrexClient
 
