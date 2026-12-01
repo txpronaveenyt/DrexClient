@@ -1,0 +1,15 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:background="#10171D">
+  <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.15">
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/drex_island" android:scaleType="centerCrop" android:importantForAccessibility="no" />
+    <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/drex_scrim" android:importantForAccessibility="no" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Welcome to Drex" android:textSize="28sp" android:fontFamily="sans-serif-medium" android:textColor="#F9F6F2" android:layout_gravity="bottom" android:padding="18dp" />
+  </FrameLayout>
+  <ScrollView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_vertical" android:padding="16dp">
+      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Add an account" android:textSize="21sp" android:fontFamily="sans-serif-medium" android:textColor="#F9F6F2" android:paddingBottom="9dp" />
+      <Button android:layout_width="match_parent" android:layout_height="48dp" android:id="@+id/button_microsoft_authentication" android:text="@string/auth_select_microsoft" android:textSize="14sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_action" android:gravity="center_vertical|start" android:paddingStart="14dp" android:paddingEnd="14dp" android:drawablePadding="10dp" android:layout_marginBottom="5dp" android:drawableStart="@drawable/ic_auth_ms" />
+      <Button android:layout_width="match_parent" android:layout_height="48dp" android:id="@+id/button_local_authentication" android:text="@string/auth_select_local" android:textSize="14sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_panel" android:gravity="center_vertical|start" android:paddingStart="14dp" android:paddingEnd="14dp" android:drawablePadding="10dp" android:layout_marginBottom="5dp" android:drawableStart="@drawable/drex_profile" />
+      <Button android:layout_width="match_parent" android:layout_height="48dp" android:id="@+id/button_elyby_authentication" android:text="@string/auth_select_elyby" android:textSize="14sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_panel" android:gravity="center_vertical|start" android:paddingStart="14dp" android:paddingEnd="14dp" android:drawablePadding="10dp" android:layout_marginBottom="5dp" android:drawableStart="@drawable/ic_auth_elyby" />
+    </LinearLayout>
+  </ScrollView>
+</LinearLayout>

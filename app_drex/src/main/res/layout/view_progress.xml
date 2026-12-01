@@ -1,0 +1,18 @@
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical"
+        android:padding="10dp" app:layout_constraintTop_toTopOf="parent" app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:text="@string/drex_activity_title" android:textSize="16sp" android:textStyle="bold" android:textColor="#FFF6F4"/>
+            <TextView android:id="@+id/progress_textview" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="13sp" android:textColor="#FF9CB1" android:paddingEnd="10dp"/>
+            <ImageView android:id="@+id/progress_flip_arrow" android:layout_width="20dp" android:layout_height="20dp" app:srcCompat="@drawable/drex_chev"/>
+        </LinearLayout>
+        <ScrollView android:id="@+id/progress_details" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fillViewport="false" android:layout_marginTop="5dp">
+            <LinearLayout android:id="@+id/progress_linear_layout" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+        </ScrollView>
+    </LinearLayout>
+</merge>

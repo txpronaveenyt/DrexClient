@@ -1,0 +1,25 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        google()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        maven { url "https://jitpack.io" }
+    }
+}
+
+rootProject.name='DrexClient'
+include ':app_drex'
+
+include ':forge_installer'
+include ':NoBlocklist'
+include ':glfw:jni_bindings'
+include ':drexexec:jni_bindings'
+include ':sdl:jni_bindings'
+include ':drex-menu'

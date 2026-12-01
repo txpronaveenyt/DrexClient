@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="54dp" android:padding="8dp" android:layout_marginBottom="3dp" android:background="@drawable/drex_panel">
+  <ImageView android:layout_width="30dp" android:layout_height="30dp" android:id="@android:id/icon" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="12dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="15sp" android:textColor="#F8F5F1" android:fontFamily="sans-serif-medium" android:id="@android:id/title" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="12sp" android:textColor="#F8F5F1" android:fontFamily="sans-serif-medium" android:id="@android:id/summary" />
+  </LinearLayout>
+  <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_px_arrow_left" android:rotation="180" android:importantForAccessibility="no" />
+</LinearLayout>

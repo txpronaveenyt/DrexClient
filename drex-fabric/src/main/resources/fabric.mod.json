@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"drex_cosmetics","version":"0.2.0","name":"DrexClient Cosmetics","environment":"client","mixins":["drex.mixins.json"],"depends":{"fabricloader":">=0.16.14","minecraft":"1.21.1","java":">=21"}}

@@ -1,0 +1,71 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:id="@+id/fragment_menu_main" android:background="#0E151B">
+  <ScrollView android:layout_width="88dp" android:layout_height="match_parent" android:fillViewport="true" android:scrollbars="none">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="5dp">
+    <Button android:layout_width="match_parent" android:layout_height="60dp" android:id="@+id/drex_home_tab" android:text="Play" android:textSize="12sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_panel" android:gravity="center" android:paddingStart="0dp" android:paddingEnd="0dp" android:drawablePadding="1dp" android:layout_marginTop="5dp" android:drawableTop="@drawable/drex_play" android:paddingTop="6dp" />
+    <Button android:layout_width="match_parent" android:layout_height="60dp" android:id="@+id/drex_library_tab" android:text="Library" android:textSize="12sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_panel" android:gravity="center" android:paddingStart="0dp" android:paddingEnd="0dp" android:drawablePadding="1dp" android:layout_marginTop="5dp" android:drawableTop="@drawable/drex_grid" android:paddingTop="6dp" />
+    <Button android:layout_width="match_parent" android:layout_height="46dp" android:id="@+id/drex_controls_shortcut" android:text="Controls" android:textSize="12sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_panel" android:gravity="center" android:paddingStart="0dp" android:paddingEnd="0dp" android:drawablePadding="1dp" android:layout_marginTop="5dp" android:drawableTop="@drawable/ic_px_gamepad" android:paddingTop="6dp" />
+    <Button android:layout_width="match_parent" android:layout_height="46dp" android:id="@+id/drex_files_shortcut" android:text="Files" android:textSize="12sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_panel" android:gravity="center" android:paddingStart="0dp" android:paddingEnd="0dp" android:drawablePadding="1dp" android:layout_marginTop="5dp" android:drawableTop="@drawable/ic_px_folder" android:paddingTop="6dp" />
+  </LinearLayout>
+  </ScrollView>
+  <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/play_page">
+      <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/drex_island" android:scaleType="centerCrop" android:importantForAccessibility="no" />
+      <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/drex_scrim" android:importantForAccessibility="no" />
+      <ScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_vertical" android:padding="22dp">
+          <View android:layout_width="32dp" android:layout_height="3dp" android:layout_marginBottom="5dp" android:background="#F45471" />
+          <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Minecraft" android:textSize="34sp" android:fontFamily="sans-serif-medium" android:textColor="#F9F6F2" />
+          <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Java Edition" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:textColor="#F9F6F2" android:paddingBottom="12dp" />
+          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Active profile" android:textSize="12sp" android:textColor="#E7D8DB" android:paddingBottom="4dp" />
+          <LinearLayout android:layout_width="260dp" android:layout_height="48dp" android:background="@drawable/drex_glass" android:gravity="center_vertical">
+            <com.kdt.mcgui.mcVersionSpinner android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:singleLine="true" android:ellipsize="end" android:id="@+id/mc_version_spinner" android:drawableEnd="@drawable/drex_chev" app:drawableStartSize="20dp" app:drawableEndSize="16dp" />
+            <ImageButton android:layout_width="46dp" android:layout_height="46dp" android:id="@+id/edit_profile_button" android:contentDescription="Edit profile" android:src="@drawable/ic_px_edit" android:scaleType="fitCenter" android:padding="12dp" android:background="?attr/selectableItemBackground" />
+          </LinearLayout>
+          <Button android:layout_width="260dp" android:layout_height="46dp" android:id="@+id/play_button" android:text="Launch game" android:textSize="14sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_action" android:gravity="center_vertical|start" android:paddingStart="14dp" android:paddingEnd="14dp" android:drawablePadding="10dp" android:layout_marginTop="8dp" android:drawableStart="@drawable/drex_play" />
+          <LinearLayout
+              android:layout_width="260dp"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="6dp"
+              android:orientation="horizontal">
+            <Button
+                android:id="@+id/home_website"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:background="@drawable/drex_panel"
+                android:text="@string/drex_website_label"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF" />
+            <Button
+                android:id="@+id/home_discord"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/drex_panel"
+                android:text="@string/drex_discord_label"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF" />
+          </LinearLayout>
+        </LinearLayout>
+      </ScrollView>
+    </FrameLayout>
+    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/library_page" android:visibility="gone" android:fillViewport="true">
+      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Library" android:textSize="24sp" android:fontFamily="sans-serif-medium" android:textColor="#F9F6F2" android:paddingBottom="6dp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+          <Button android:layout_width="0dp" android:layout_height="52dp" android:id="@+id/drex_wardrobe" android:text="Wardrobe" android:textSize="14sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_panel" android:gravity="center_vertical|start" android:paddingStart="14dp" android:paddingEnd="14dp" android:drawablePadding="10dp" android:layout_weight="1" android:layout_margin="3dp" android:drawableStart="@drawable/drex_wardrobe" />
+          <Button android:layout_width="0dp" android:layout_height="52dp" android:id="@+id/custom_control_button" android:text="Touch controls" android:textSize="14sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_panel" android:gravity="center_vertical|start" android:paddingStart="14dp" android:paddingEnd="14dp" android:drawablePadding="10dp" android:layout_weight="1" android:layout_margin="3dp" android:drawableStart="@drawable/ic_px_gestures" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+          <Button android:layout_width="0dp" android:layout_height="52dp" android:id="@+id/open_files_button" android:text="Game files" android:textSize="14sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_panel" android:gravity="center_vertical|start" android:paddingStart="14dp" android:paddingEnd="14dp" android:drawablePadding="10dp" android:layout_weight="1" android:layout_margin="3dp" android:drawableStart="@drawable/ic_px_folder" />
+          <Button android:layout_width="0dp" android:layout_height="52dp" android:id="@+id/install_jar_button" android:text="Install JAR" android:textSize="14sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_panel" android:gravity="center_vertical|start" android:paddingStart="14dp" android:paddingEnd="14dp" android:drawablePadding="10dp" android:layout_weight="1" android:layout_margin="3dp" android:drawableStart="@drawable/ic_px_java" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+          <Button android:layout_width="0dp" android:layout_height="52dp" android:id="@+id/controller_button" android:text="Gamepad" android:textSize="14sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_panel" android:gravity="center_vertical|start" android:paddingStart="14dp" android:paddingEnd="14dp" android:drawablePadding="10dp" android:layout_weight="1" android:layout_margin="3dp" android:drawableStart="@drawable/ic_px_gamepad" />
+          <Button android:layout_width="0dp" android:layout_height="52dp" android:id="@+id/share_logs_button" android:text="Share log" android:textSize="14sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_panel" android:gravity="center_vertical|start" android:paddingStart="14dp" android:paddingEnd="14dp" android:drawablePadding="10dp" android:layout_weight="1" android:layout_margin="3dp" android:drawableStart="@drawable/ic_px_sharelog" />
+        </LinearLayout>
+      </LinearLayout>
+    </ScrollView>
+  </FrameLayout>
+</LinearLayout>

@@ -1,0 +1,7 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:padding="12dp">
+    <TextView android:layout_width="280dp" android:layout_height="wrap_content" android:text="Local profile" android:textSize="24sp" android:textColor="#F8F5F1" android:fontFamily="sans-serif-medium" />
+    <EditText android:layout_width="280dp" android:layout_height="48dp" android:id="@+id/login_edit_email" android:hint="Minecraft username" android:inputType="textNoSuggestions" android:singleLine="true" android:maxLength="16" android:imeOptions="actionDone" />
+    <Button android:layout_width="280dp" android:layout_height="48dp" android:id="@+id/login_button" android:text="Use profile" android:textColor="#FFFFFF" android:textSize="14sp" android:textAllCaps="false" android:gravity="center_vertical|start" android:paddingStart="16dp" android:paddingEnd="12dp" android:layout_marginBottom="4dp" android:background="@drawable/drex_action" />
+  </LinearLayout>
+</ScrollView>

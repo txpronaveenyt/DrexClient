@@ -1,0 +1,22 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="@color/background_app">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="14dp"><TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Version installer" android:textSize="17sp" android:textColor="#F1F4FA" android:drawableStart="@drawable/drex_mark" android:drawablePadding="10dp"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/fabric_dl_loader_title" android:textSize="21sp" android:fontFamily="sans-serif-medium" android:textColor="#F9F6F2" android:id="@+id/title_textview" android:paddingBottom="8dp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+      <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingEnd="8dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/fabric_dl_game_version" android:textSize="13sp" android:fontFamily="sans-serif-medium" android:textColor="#F9F6F2" android:id="@+id/fabric_installer_label_game_ver" android:paddingBottom="4dp" />
+        <Spinner android:layout_width="match_parent" android:layout_height="48dp" android:id="@+id/fabric_installer_game_ver_spinner" android:background="@drawable/drex_panel" android:paddingStart="8dp" android:popupBackground="@color/background_bottom_bar" />
+      </LinearLayout>
+      <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingEnd="8dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/fabric_dl_loader_version" android:textSize="13sp" android:fontFamily="sans-serif-medium" android:textColor="#F9F6F2" android:id="@+id/fabric_installer_label_loader_ver" android:paddingBottom="4dp" />
+        <Spinner android:layout_width="match_parent" android:layout_height="48dp" android:id="@+id/fabric_installer_loader_ver_spinner" android:background="@drawable/drex_panel" android:paddingStart="8dp" android:popupBackground="@color/background_bottom_bar" />
+      </LinearLayout>
+    </LinearLayout>
+    <CheckBox android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/fabric_installer_only_stable_checkbox" android:minHeight="46dp" android:checked="true" android:text="@string/fabric_dl_only_stable" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/fabric_installer_retry_layout" android:orientation="horizontal" android:visibility="gone" android:gravity="center_vertical">
+      <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:text="@string/modloader_dl_failed_to_load_list" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:textColor="#F9F6F2" android:layout_weight="1" />
+      <Button android:layout_width="wrap_content" android:layout_height="46dp" android:id="@+id/fabric_installer_retry_button" android:text="@string/global_retry" android:textSize="14sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_panel" android:gravity="center_vertical|start" android:paddingStart="14dp" android:paddingEnd="14dp" android:drawablePadding="10dp" />
+    </LinearLayout>
+    <Button android:layout_width="wrap_content" android:layout_height="48dp" android:id="@+id/fabric_installer_start_button" android:text="@string/fabric_dl_install" android:textSize="14sp" android:textColor="#FFFFFF" android:textAllCaps="false" android:background="@drawable/drex_action" android:gravity="center_vertical|start" android:paddingStart="14dp" android:paddingEnd="14dp" android:drawablePadding="10dp" android:enabled="false" android:drawableStart="@drawable/ic_px_file_dl" />
+    <ProgressBar android:layout_width="match_parent" android:layout_height="5dp" android:id="@+id/fabric_installer_progress_bar" android:indeterminate="true" android:layout_marginTop="6dp" style="?android:attr/progressBarStyleHorizontal" />
+  </LinearLayout>
+</ScrollView>

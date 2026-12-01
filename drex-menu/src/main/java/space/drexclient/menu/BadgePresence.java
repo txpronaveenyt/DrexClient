@@ -1,0 +1,115 @@
+package space.drexclient.menu;
+
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.*;
+import java.util.concurrent.*;
+
+/** Session announcements are scoped to a server. No account token is used. */
+final class BadgePresence {
+    private static final String DEFAULT_URL="https://drexclient.fun/api/drex/badges";
+    private static final long SECOND=1000000000L;
+    private final ExecutorService worker=Executors.newSingleThreadExecutor(task->{
+        Thread t=new Thread(task,"Drex multiplayer badges");t.setDaemon(true);return t;
+    });
+    private final Map<UUID,String> tags=new HashMap<>();
+    private volatile Session session;
+    private long nextCheck,nextPost;
+    private volatile boolean busy;
+
+    private static final class Session {
+        final String address,room,own;
+        final UUID player;
+        volatile Set<String> members=Collections.emptySet();
+        volatile long expires;
+        Session(String address,UUID player) throws Exception {
+            this.address=address;this.player=player;
+            room=hash("drex-room-v1/"+address);
+            own=tag(player);
+        }
+        String tag(UUID id) throws Exception {return hash(room+"/"+id);}
+    }
+    static String hash(String s) throws Exception {
+        byte[] bytes=MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
+        char[] digits="0123456789abcdef".toCharArray(),out=new char[bytes.length*2];
+        for(int i=0;i<bytes.length;i++){int n=bytes[i]&255;out[i*2]=digits[n>>>4];out[i*2+1]=digits[n&15];}
+        return new String(out);
+    }
+    void clear() {
+        if(session!=null){session=null;tags.clear();nextPost=0;}
+    }
+    void tick(GameAccess a,boolean enabled) {
+        if(!enabled){clear();return;}
+        long now=System.nanoTime();
+        if(now<nextCheck)return;
+        nextCheck=now+SECOND;
+        try {
+            Object server=a.call(a.mc,"server"),player=a.get("mc","player",a.mc);
+            if(server==null || player==null || a.get("mc","world",a.mc)==null){clear();return;}
+            String address=((String)a.get("serverType","address",server)).trim().toLowerCase(Locale.ROOT);
+            if(address.endsWith(":25565") && (address.startsWith("[") || address.indexOf(':')==address.lastIndexOf(':')))
+                address=address.substring(0,address.length()-6);
+            UUID id=(UUID)a.call(player,"uuid");
+            if(session==null || !id.equals(session.player) || !address.equals(session.address)){
+                clear();session=new Session(address,id);
+            }
+            if(busy || now<nextPost)return;
+            final Session here=session;
+            busy=true;nextPost=now+15*SECOND;
+            worker.execute(()->{
+                try {
+                    Set<String> active=heartbeat(here.room,here.own);
+                    here.members=active;here.expires=System.nanoTime()+35*SECOND;
+                } catch(Exception ignored) {
+                    // A disconnected service cannot mark any additional players.
+                } finally {busy=false;}
+            });
+        } catch(Exception | LinkageError e){clear();}
+    }
+    private static HttpURLConnection connect(String method) throws Exception {
+        URL u=new URL(System.getProperty("drex.badges.url",DEFAULT_URL));
+        if(!"https".equals(u.getProtocol()) && !("http".equals(u.getProtocol()) && "127.0.0.1".equals(u.getHost())))
+            throw new IOException("Badge endpoint requires HTTPS");
+        HttpURLConnection c=(HttpURLConnection)u.openConnection();
+        c.setRequestMethod(method);c.setConnectTimeout(3500);c.setReadTimeout(4000);
+        c.setInstanceFollowRedirects(false);c.setUseCaches(false);
+        return c;
+    }
+    static Set<String> heartbeat(String room,String own) throws Exception {
+        HttpURLConnection c=connect("POST");
+        try {
+            byte[] body=(room+"\n"+own+"\n").getBytes(StandardCharsets.US_ASCII);
+            c.setDoOutput(true);c.setFixedLengthStreamingMode(body.length);
+            c.setRequestProperty("Content-Type","text/plain; charset=us-ascii");
+            try(OutputStream out=c.getOutputStream()){out.write(body);}
+            if(c.getResponseCode()!=200 || !"1".equals(c.getHeaderField("X-Drex-Badges")))throw new IOException("No badge service");
+            int max=4096*65;
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            try(InputStream in=c.getInputStream()){
+                byte[] buf=new byte[4096];int n;
+                while((n=in.read(buf))!=-1){if(bytes.size()+n>max)throw new IOException("Roster too large");bytes.write(buf,0,n);}
+            }
+            Set<String> active=new HashSet<>();
+            for(String value:bytes.toString("US-ASCII").split("\n")){
+                if(!value.matches("[0-9a-f]{64}"))throw new IOException("Invalid badge roster");
+                active.add(value);
+            }
+            return active;
+        } finally {c.disconnect();}
+    }
+    Object decorate(GameAccess a,Object original,Object entry){
+        Session here=session;
+        if(here==null || System.nanoTime()>=here.expires || original==null)return original;
+        try{
+            Object profile=a.call(entry,"badgeProfile");
+            UUID id=(UUID)a.call(profile,"badgeUuid");
+            String tag=tags.get(id);
+            if(tag==null){if(tags.size()>=4096)tags.clear();tag=here.tag(id);tags.put(id,tag);}
+            if(!here.members.contains(tag))return original;
+            Object prefix=a.method(a.cls("textClass"),"badgeLiteral",String.class).invoke(null,"\ue781 ");
+            return a.method(prefix.getClass(),"badgeAppend",a.cls("textClass")).invoke(prefix,original);
+        }catch(Exception | LinkageError ignored){return original;}
+    }
+}

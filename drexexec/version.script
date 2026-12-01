@@ -1,0 +1,7 @@
+{
+    global:
+        drexexec_*;
+        Java_*;
+    local:
+        *;
+};

@@ -1,0 +1,14 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#080B11">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:layout_gravity="center" android:background="#10151E">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="50dp" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="12dp" android:background="#10171D">
+      <ImageView android:layout_width="36dp" android:layout_height="36dp" android:src="@drawable/drex_mark" android:importantForAccessibility="no" />
+      <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:text="DREX" android:textSize="18sp" android:textColor="#F8F5F1" android:fontFamily="sans-serif-medium" android:layout_weight="1" android:paddingStart="6dp" android:letterSpacing="0.14" />
+      <Button android:id="@+id/top_wardrobe" android:layout_width="wrap_content" android:layout_height="42dp" android:text="Wardrobe" android:textAllCaps="false" android:textColor="#FBEEF1" android:background="?attr/selectableItemBackground" />
+      <ImageButton android:id="@+id/top_gamepad" android:layout_width="42dp" android:layout_height="42dp" android:padding="10dp" android:contentDescription="Gamepad bindings" android:src="@drawable/ic_px_gamepad" android:background="?attr/selectableItemBackground" />
+      <com.kdt.mcgui.AccountSpinner android:layout_width="148dp" android:layout_height="48dp" android:id="@+id/account_spinner" android:dropDownWidth="240dp" android:padding="0dp" />
+      <ImageButton android:layout_width="48dp" android:layout_height="48dp" android:id="@+id/setting_button" android:src="@drawable/ic_px_sliders" android:contentDescription="Drex settings" android:padding="12dp" android:background="@drawable/drex_panel" android:scaleType="fitCenter" />
+    </LinearLayout>
+    <androidx.fragment.app.FragmentContainerView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:id="@+id/container_fragment" android:name="space.drexclient.launcher.fragments.MainMenuFragment" />
+    <com.kdt.mcgui.ProgressLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/progress_layout" android:visibility="gone" />
+  </LinearLayout>
+</FrameLayout>
