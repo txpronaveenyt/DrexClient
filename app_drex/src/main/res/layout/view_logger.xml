@@ -6,15 +6,15 @@
         android:id="@+id/top_log_view"
         android:layout_width="match_parent"
         android:layout_height="48dp"
-        android:background="#14212B"
+        android:background="#452244"
         app:layout_constraintTop_toTopOf="parent" />
 
     <TextView
         android:id="@+id/log_title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="25dp"
-        android:text="@string/log_view_label_log_output"
+        android:paddingHorizontal="12dp"
+        android:text="Drex Console"
         android:textAppearance="?android:attr/textAppearanceMedium"
         app:layout_constraintBottom_toBottomOf="@+id/top_log_view"
         app:layout_constraintStart_toStartOf="@+id/top_log_view"
@@ -24,7 +24,7 @@
         android:id="@+id/content_log_toggle_autoscroll"
         android:layout_width="wrap_content"
         android:layout_height="0dp"
-        android:layout_marginHorizontal="10dp"
+        android:layout_marginHorizontal="8dp"
         android:textOff="@string/log_view_button_scroll_off"
         android:textOn="@string/log_view_button_scroll_on"
         app:layout_constraintBottom_toBottomOf="@+id/top_log_view"
@@ -35,7 +35,7 @@
         android:id="@+id/content_log_toggle_log"
         android:layout_width="wrap_content"
         android:layout_height="0dp"
-        android:layout_marginHorizontal="10dp"
+        android:layout_marginHorizontal="8dp"
         android:textOff="@string/log_view_button_output_off"
         android:textOn="@string/log_view_button_output_on"
         app:layout_constraintBottom_toBottomOf="@+id/top_log_view"
@@ -56,8 +56,8 @@
         android:id="@+id/content_log_scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:alpha="0.8"
-        android:background="#000000"
+        android:alpha="0.94"
+        android:background="#101724"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/top_log_view">
 
@@ -65,7 +65,7 @@
             android:id="@+id/content_log_view"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="monospace" android:padding="10dp" android:textSize="12sp" android:textIsSelectable="true"/>
+            android:fontFamily="monospace" android:padding="8dp" android:textSize="13sp" android:textIsSelectable="true"/>
 
     </com.kdt.DefocusableScrollView>
 

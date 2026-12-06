@@ -5,8 +5,8 @@ import java.util.*;
 import java.text.SimpleDateFormat;
 
 final class HudModules {
-    static final String[] NAMES={"FPS","Coordinates","Direction","Clock","Memory","World day","Speed","Server","Biome","Ping","Resource packs","Game time"};
-    static final String[] GROUP={"HUD","World","World","HUD","HUD","World","World","Network","World","Network","HUD","World"};
+    static final String[] NAMES={"FPS","Coordinates","Direction","Clock","Memory","World day","Speed","Server","Biome","Ping","Resource packs","Game time","Player Health","Potion Timers"};
+    static final String[] GROUP={"HUD","World","World","HUD","HUD","World","World","Network","World","Network","HUD","World","World","HUD"};
     final Properties prefs=new Properties();
     final File file;
     final int accent;

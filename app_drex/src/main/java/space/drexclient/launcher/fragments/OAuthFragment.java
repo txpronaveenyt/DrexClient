@@ -55,7 +55,7 @@ public class OAuthFragment extends WebViewCompletionFragment {
     @Override
     protected String authorizationUrl(String base) {
         Uri.Builder url = Uri.parse(base).buildUpon().appendQueryParameter("state", state);
-        if (this instanceof MicrosoftLoginFragment) {
+        {
             try {
                 byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
                 url.appendQueryParameter("code_challenge_method", "S256").appendQueryParameter("code_challenge", encode(hash));
@@ -66,8 +66,7 @@ public class OAuthFragment extends WebViewCompletionFragment {
 
     public static boolean ready(Context context, Class<?> screen) {
         boolean missing = (screen == MicrosoftLoginFragment.class && space.drexclient.launcher.BuildConfig.DREX_MS_CLIENT_ID.isEmpty())
-                || (screen == ElyByLoginFragment.class && (space.drexclient.launcher.BuildConfig.DREX_ELY_CLIENT_ID.isEmpty()
-                || space.drexclient.launcher.BuildConfig.DREX_ELY_BASE_URL.isEmpty()));
+                || (screen == ElyByLoginFragment.class && space.drexclient.launcher.BuildConfig.DREX_ELY_CLIENT_ID.isEmpty());
         if (missing) Tools.dialog(context, "DrexClient", "This sign-in provider has not been configured for this DrexClient build.");
         return !missing;
     }
@@ -104,7 +103,7 @@ public class OAuthFragment extends WebViewCompletionFragment {
             ((space.drexclient.launcher.GameAccountsActivity)activity).authenticate(verifier+":"+code);
             return;
         }
-        ExtraCore.setValue(mExtraCoreConstant, this instanceof MicrosoftLoginFragment ? verifier + ":" + code : code);
+        ExtraCore.setValue(mExtraCoreConstant, verifier + ":" + code);
         Toast.makeText(activity, R.string.oauth_web_complete, Toast.LENGTH_SHORT).show();
         Tools.backToMainMenu(activity);
     }

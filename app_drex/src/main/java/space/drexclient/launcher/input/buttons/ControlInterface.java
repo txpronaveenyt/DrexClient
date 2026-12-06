@@ -375,7 +375,7 @@ public interface ControlInterface extends View.OnLongClickListener, PlatformGrab
                         getControlLayoutParent().adaptPanelPosition();
                         snapAndAlign(
                                 MathUtils.clamp(event.getRawX() - downX, 0, getControlLayoutParent().getWidth() - view.getWidth()),
-                                MathUtils.clamp(event.getRawY() - downY, 0, getControlLayoutParent().getWidth() - view.getHeight())
+                                MathUtils.clamp(event.getRawY() - downY, 0, getControlLayoutParent().getHeight() - view.getHeight())
                         );
                         break;
                     case MotionEvent.ACTION_UP:

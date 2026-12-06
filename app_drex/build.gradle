@@ -9,9 +9,9 @@ static def getDate() { return new Date().format('yyyyMMdd') }
 
 static def getDateSeconds() {
     if (System.getenv("GITHUB_ACTIONS") == "true") {
-        return 172124 + Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER"))
+        return 200000 + Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER"))
     } else {
-        return 172124
+        return 200000
     }
 }
 
@@ -66,24 +66,6 @@ android {
                 keyPassword System.getenv("DREX_KEY_PASSWORD")
             }
         }
-        customDebug {
-            storeFile file("debug.keystore")
-            storePassword "android"
-            keyAlias "androiddebugkey"
-            keyPassword "android"
-        }
-        googlePlayBuild {
-            storeFile file("drex_upload_next.jks")
-            storePassword System.getenv("UPLOAD_KEYSTORE_PASSWORD")
-            keyAlias "key0"
-            keyPassword System.getenv("UPLOAD_KEYSTORE_PASSWORD")
-        }
-        publicBuild {
-            storeFile file("drex_release_next.jks")
-            storePassword System.getenv("DREXPUB_KEYSTORE_PASSWORD")
-            keyAlias "key0"
-            keyPassword System.getenv("DREXPUB_KEYSTORE_PASSWORD")
-        }
     }
 
     defaultConfig {
@@ -91,7 +73,7 @@ android {
         minSdkVersion 21
         targetSdkVersion 36
         versionCode getDateSeconds()
-        versionName "1.24"
+        versionName "2.0"
         multiDexEnabled false //important
         resValue 'string', 'curseforge_api_key', getCFApiKey()
         ['DREX_MS_CLIENT_ID', 'DREX_ELY_CLIENT_ID', 'DREX_ELY_BASE_URL'].each { key ->
@@ -122,7 +104,7 @@ android {
             minifyEnabled false
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.customDebug
+            signingConfig signingConfigs.debug
             resValue 'string', 'application_package', 'space.drexclient.mobile.debug'
             resValue 'string', 'storageProviderAuthorities', 'space.drexclient.mobile.scoped.gamefolder.debug'
         }
@@ -149,17 +131,17 @@ android {
         }
         sideload {
             initWith release
-            signingConfig drexReleaseStore ? signingConfigs.drexDistribution : signingConfigs.customDebug
+            signingConfig drexReleaseStore ? signingConfigs.drexDistribution : signingConfigs.debug
             matchingFallbacks += ['release']
         }
         gplay {
             initWith release
-            signingConfig signingConfigs.googlePlayBuild
+            signingConfig drexReleaseStore ? signingConfigs.drexDistribution : null
             matchingFallbacks += List.of("release")
         }
         pubRelease {
             initWith release
-            signingConfig signingConfigs.publicBuild
+            signingConfig drexReleaseStore ? signingConfigs.drexDistribution : null
             matchingFallbacks += List.of("release")
         }
     }

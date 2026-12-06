@@ -131,12 +131,13 @@ final class WorldAtlas {
 
     final class Surface {
         boolean round;
-        final int w,h;Object texture,id;ByteBuffer data;long refresh;
+        final int w,h;Object texture,id;ByteBuffer data; Object backingImage;long refresh;
         Surface(int w,int h){this.w=w;this.h=h;}
         void draw(Object g,int left,int top,int sizeX,int sizeY,int cx,int cz,double scale,double angle)throws Exception{
+            if(backingImage!=null && a.field("image","pixels").getLong(backingImage)==0){texture=null;backingImage=null;data=null;}
             if(texture==null){
                 Object img=a.cls("image").getConstructor(int.class,int.class,boolean.class).newInstance(w,h,true);
-                texture=a.newTexture(img);
+                backingImage=img;texture=a.newTexture(img);
                 id=a.registerTexture(texture,"map");
                 data=(ByteBuffer)Class.forName("org.lwjgl.system.MemoryUtil",false,a.loader).getMethod("memByteBuffer",long.class,int.class)
                         .invoke(null,a.field("image","pixels").getLong(img),w*h*4);

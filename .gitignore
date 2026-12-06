@@ -10,3 +10,13 @@ app_drex/.cxx/
 .vs/
 /curseforge_key.txt
 /app_drex/libs/ltw-release.aar
+
+# Local deployment and signing material
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+keystore.properties
+*.sqlite*
+*.db

@@ -1,0 +1,173 @@
+{
+  "version": 9,
+  "scaledAt": 100,
+  "mControlDataList": [
+    {
+      "bgColor": -14078154,
+      "strokeColor": -1,
+      "cornerRadius": 16,
+      "strokeWidth": 1.0,
+      "opacity": 0.67,
+      "name": "Keys",
+      "keycodes": [
+        -1,
+        0,
+        0,
+        0
+      ],
+      "dynamicX": "${screen_width} / 2 - px(62) + px(0)",
+      "dynamicY": "px(4)",
+      "width": 39,
+      "height": 28,
+      "displayInGame": true,
+      "displayInMenu": true
+    },
+    {
+      "bgColor": -14078154,
+      "strokeColor": -1,
+      "cornerRadius": 16,
+      "strokeWidth": 1.0,
+      "opacity": 0.67,
+      "name": "Chat",
+      "keycodes": [
+        48,
+        0,
+        0,
+        0
+      ],
+      "dynamicX": "${screen_width} / 2 - px(62) + px(42)",
+      "dynamicY": "px(4)",
+      "width": 39,
+      "height": 28,
+      "displayInGame": true,
+      "displayInMenu": false
+    },
+    {
+      "bgColor": -14078154,
+      "strokeColor": -1,
+      "cornerRadius": 100,
+      "strokeWidth": 1.0,
+      "opacity": 0.67,
+      "name": "Hit",
+      "keycodes": [
+        -3,
+        0,
+        0,
+        0
+      ],
+      "dynamicX": "${right} - px(57)",
+      "dynamicY": "${bottom} - px(60)",
+      "width": 43,
+      "height": 43,
+      "displayInGame": true,
+      "displayInMenu": false
+    },
+    {
+      "bgColor": -14078154,
+      "strokeColor": -1,
+      "cornerRadius": 100,
+      "strokeWidth": 1.0,
+      "opacity": 0.67,
+      "name": "Use",
+      "keycodes": [
+        -4,
+        0,
+        0,
+        0
+      ],
+      "dynamicX": "${right} - px(9)",
+      "dynamicY": "${bottom} - px(60)",
+      "width": 43,
+      "height": 43,
+      "displayInGame": true,
+      "displayInMenu": false
+    },
+    {
+      "bgColor": -14078154,
+      "strokeColor": -1,
+      "cornerRadius": 100,
+      "strokeWidth": 1.0,
+      "opacity": 0.67,
+      "name": "Jump",
+      "keycodes": [
+        62,
+        0,
+        0,
+        0
+      ],
+      "dynamicX": "${right} - px(9)",
+      "dynamicY": "${bottom} - px(12)",
+      "width": 43,
+      "height": 43,
+      "displayInGame": true,
+      "displayInMenu": false
+    },
+    {
+      "bgColor": -14078154,
+      "strokeColor": -1,
+      "cornerRadius": 16,
+      "strokeWidth": 1.0,
+      "opacity": 0.67,
+      "name": "Bag",
+      "keycodes": [
+        33,
+        0,
+        0,
+        0
+      ],
+      "dynamicX": "${screen_width} / 2 - px(62) + px(84)",
+      "dynamicY": "px(4)",
+      "width": 39,
+      "height": 28,
+      "displayInGame": true,
+      "displayInMenu": false
+    },
+    {
+      "bgColor": -14078154,
+      "strokeColor": -1,
+      "cornerRadius": 100,
+      "strokeWidth": 1.0,
+      "opacity": 0.67,
+      "name": "Sneak",
+      "keycodes": [
+        59,
+        0,
+        0,
+        0
+      ],
+      "dynamicX": "${right} - px(57)",
+      "dynamicY": "${bottom} - px(12)",
+      "width": 43,
+      "height": 43,
+      "displayInGame": true,
+      "displayInMenu": false,
+      "isToggle": true
+    }
+  ],
+  "mJoystickDataList": [
+    {
+      "bgColor": -14078154,
+      "strokeColor": -1,
+      "cornerRadius": 100,
+      "strokeWidth": 1.1,
+      "opacity": 0.62,
+      "name": "Move",
+      "keycodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "dynamicX": "px(14)",
+      "dynamicY": "${bottom} - px(14)",
+      "width": 95,
+      "height": 95,
+      "displayInGame": true,
+      "displayInMenu": false,
+      "absolute": true,
+      "forwardLock": true
+    }
+  ],
+  "mDrawerDataList": [],
+  "drexStyle": true
+}

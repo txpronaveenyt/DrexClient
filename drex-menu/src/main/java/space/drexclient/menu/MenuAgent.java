@@ -19,7 +19,7 @@ public final class MenuAgent implements Opcodes {
                 MethodVisitor target = super.visitMethod(flags, method, desc, sig, ex);
                 if (nested < 0 && (flags & ACC_STATIC) == 0) {
                     if (desc.startsWith("(L") && desc.endsWith(";IIF)V"))
-                        return loadingFrame(target, changed, fill);
+                        return loadingFrame(target, changed, fill, Type.getArgumentTypes(desc)[0].getInternalName());
                     if (desc.startsWith("(L") && desc.endsWith(";IIIIF)V"))
                         return loadingBar(target, changed);
                 }
@@ -46,7 +46,7 @@ public final class MenuAgent implements Opcodes {
                     }
                 };
             }
-        }, 0);
+        }, ClassReader.EXPAND_FRAMES);
         return changed[0] ? writer.toByteArray() : null;
     }
 
@@ -69,10 +69,29 @@ public final class MenuAgent implements Opcodes {
         return fill[0];
     }
 
-    private static MethodVisitor loadingFrame(MethodVisitor target, boolean[] changed, Handle fill) {
+    private static MethodVisitor loadingFrame(MethodVisitor target, boolean[] changed, Handle fill, String graphicsType) {
         return new MethodVisitor(ASM9, target) {
             int centerFactors;
             int width = -1, height = -1, opacity = -1;
+
+            boolean haveWidth, haveHeight, haveOpacity, haveGraphics = true;
+
+            // Expanded frames omit the second slot of long and double locals.
+            private Object localAt(Object[] locals, int count, int slot) {
+                for (int i = 0, at = 0; i < count; i++) {
+                    if (at == slot) return locals[i];
+                    at += LONG.equals(locals[i]) || DOUBLE.equals(locals[i]) ? 2 : 1;
+                }
+                return TOP;
+            }
+
+            @Override public void visitFrame(int type, int count, Object[] locals, int stackCount, Object[] stack) {
+                haveWidth = INTEGER.equals(localAt(locals, count, width));
+                haveHeight = INTEGER.equals(localAt(locals, count, height));
+                haveOpacity = FLOAT.equals(localAt(locals, count, opacity));
+                haveGraphics = graphicsType.equals(localAt(locals, count, 1));
+                super.visitFrame(type, count, locals, stackCount, stack);
+            }
 
             @Override public void visitInsn(int op) {
                 if (op == RETURN)
@@ -86,12 +105,19 @@ public final class MenuAgent implements Opcodes {
                     else if (height < 0) height = index;
                 }
                 if (op == FSTORE) opacity = index;
+                if (op >= ISTORE && op <= ASTORE) {
+                    int end = index + ((op == LSTORE || op == DSTORE) ? 2 : 1);
+                    if (width >= index && width < end) haveWidth = op == ISTORE;
+                    if (height >= index && height < end) haveHeight = op == ISTORE;
+                    if (opacity >= index && opacity < end) haveOpacity = op == FSTORE;
+                    if (index <= 1 && 1 < end) haveGraphics = false;
+                }
                 super.visitVarInsn(op, index);
             }
 
             @Override public void visitLdcInsn(Object value) {
                 if (Double.valueOf(0.5).equals(value) && centerFactors == 0 &&
-                        fill != null && width >= 0 && height >= 0 && opacity >= 0) {
+                        fill != null && haveGraphics && haveWidth && haveHeight && haveOpacity) {
                     super.visitLdcInsn(fill);
                     super.visitVarInsn(ALOAD, 1);
                     super.visitVarInsn(ILOAD, width);
@@ -169,6 +195,21 @@ public final class MenuAgent implements Opcodes {
                     };
                 }
                 if ((flags & ACC_STATIC)!=0) return target;
+                if(tab && n.equals("class_355") && d.startsWith("(Lnet/minecraft/class_332;I")){
+                    return new MethodVisitor(ASM9,target){
+                        public void visitMethodInsn(int op,String owner,String name,String desc,boolean itf){
+                            if(name.equals("method_27535") && owner.equals("net/minecraft/class_332")){
+                                // Retain the original text draw operands while painting the reserved prefix.
+                                for(int slot=5;slot>=0;slot--)super.visitVarInsn(slot>=3?ISTORE:ASTORE,64+slot);
+                                super.visitVarInsn(ALOAD,64);super.visitVarInsn(ALOAD,66);
+                                super.visitVarInsn(ILOAD,67);super.visitVarInsn(ILOAD,68);
+                                super.visitMethodInsn(INVOKESTATIC,UI,"tabIcon","(Ljava/lang/Object;Ljava/lang/Object;II)V",false);
+                                for(int slot=0;slot<6;slot++)super.visitVarInsn(slot>=3?ILOAD:ALOAD,64+slot);
+                            }
+                            super.visitMethodInsn(op,owner,name,desc,itf);
+                        }
+                    };
+                }
                 if(tab && m.matches("a|method_1918") && (d.equals("(Lffb;)Lsw;") ||
                         d.equals("(Lfzq;)Lwz;") || d.equals("(Lhiq;)Lyh;") ||
                         d.equals("(Lnet/minecraft/class_640;)Lnet/minecraft/class_2561;"))) {

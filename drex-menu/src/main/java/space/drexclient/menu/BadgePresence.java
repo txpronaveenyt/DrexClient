@@ -9,7 +9,7 @@ import java.util.concurrent.*;
 
 /** Session announcements are scoped to a server. No account token is used. */
 final class BadgePresence {
-    private static final String DEFAULT_URL="https://drexclient.fun/api/drex/badges";
+    private static final String DEFAULT_URL="https://api.drexclient.fun/v1/presence";
     private static final long SECOND=1000000000L;
     private final ExecutorService worker=Executors.newSingleThreadExecutor(task->{
         Thread t=new Thread(task,"Drex multiplayer badges");t.setDaemon(true);return t;
@@ -99,17 +99,51 @@ final class BadgePresence {
             return active;
         } finally {c.disconnect();}
     }
-    Object decorate(GameAccess a,Object original,Object entry){
-        Session here=session;
-        if(here==null || System.nanoTime()>=here.expires || original==null)return original;
+    private java.lang.reflect.Method lookup;
+    private boolean checked;
+    private final Map<Object,Object> tabIcons=new IdentityHashMap<>();
+    private Object mark;
+    Object texture(GameAccess a,UUID id){
         try{
-            Object profile=a.call(entry,"badgeProfile");
-            UUID id=(UUID)a.call(profile,"badgeUuid");
-            String tag=tags.get(id);
-            if(tag==null){if(tags.size()>=4096)tags.clear();tag=here.tag(id);tags.put(id,tag);}
-            if(!here.members.contains(tag))return original;
-            Object prefix=a.method(a.cls("textClass"),"badgeLiteral",String.class).invoke(null,"\ue781 ");
-            return a.method(prefix.getClass(),"badgeAppend",a.cls("textClass")).invoke(prefix,original);
-        }catch(Exception | LinkageError ignored){return original;}
+            if(!checked){
+                checked=true;
+                lookup=Class.forName("space.drexclient.wardrobe.SharedWardrobe",false,a.loader).getMethod("badge",UUID.class);
+            }
+            if(lookup!=null){
+                Object chosen=lookup.invoke(null,id);if(chosen!=null)return chosen;
+                Session here=session;if(here==null||System.nanoTime()>=here.expires)return null;
+                String tag=tags.get(id);if(tag==null){if(tags.size()>=4096)tags.clear();tag=here.tag(id);tags.put(id,tag);}
+                if(here.members.contains(tag)){
+                    if(mark==null)try(InputStream in=BadgePresence.class.getResourceAsStream("/drex-mark.png")){
+                        Object pixels=a.method(a.cls("image"),"read",InputStream.class).invoke(null,in);
+                        mark=a.registerTexture(a.newTexture(pixels),"drex_mark");
+                    }
+                    return mark;
+                }
+            }
+        }catch(Exception|LinkageError ignored){}
+        return null;
+    }
+    void drawTab(GameAccess a,Object ctx,Object name,int x,int y){
+        Object tex=tabIcons.get(name);
+        if(tex!=null)try{a.blit(ctx,tex,x,y,8,8,0,0,32,32,32,32);}catch(Exception ignored){}
+    }
+    Object decorate(GameAccess a,Object original,Object entry){
+        if(original==null)return null;
+        try{
+            Object profile=a.call(entry,"badgeProfile");UUID id=(UUID)a.call(profile,"badgeUuid");
+            Object texture=texture(a,id);
+            if(texture==null){
+                Session here=session;
+                if(here==null||System.nanoTime()>=here.expires)return original;
+                String tag=tags.get(id);
+                if(tag==null){if(tags.size()>=4096)tags.clear();tag=here.tag(id);tags.put(id,tag);}
+                if(!here.members.contains(tag))return original;
+            }
+            Object prefix=a.method(a.cls("textClass"),"badgeLiteral",String.class).invoke(null,texture==null?"\ue781 ":"   ");
+            Object name=a.method(prefix.getClass(),"badgeAppend",a.cls("textClass")).invoke(prefix,original);
+            if(texture!=null){if(tabIcons.size()>1024)tabIcons.clear();tabIcons.put(name,texture);}
+            return name;
+        }catch(Exception|LinkageError ignored){return original;}
     }
 }

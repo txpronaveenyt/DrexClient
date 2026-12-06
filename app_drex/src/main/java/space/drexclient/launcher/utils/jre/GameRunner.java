@@ -313,7 +313,9 @@ public class GameRunner {
         if (runtime.javaVersion >= 17) {
             if(activity instanceof space.drexclient.launcher.game.GameActivity)
                 javaArgList.add("-Ddrex.account.channel="+((space.drexclient.launcher.game.GameActivity)activity).accountChannel());
+            javaArgList.add("-Ddrex.cosmetic.realm="+(account.authType==space.drexclient.launcher.authenticator.AuthType.ELY_BY?"ely":account.authType==space.drexclient.launcher.authenticator.AuthType.MICROSOFT?"microsoft":"local"));
             javaArgList.add("-Ddrex.account.mode=" + (account.authType == space.drexclient.launcher.authenticator.AuthType.LOCAL ? "Offline" : "Online"));
+            WardrobeBootstrap.attach(activity,instance,javaArgList);
             File menuJar = space.drexclient.launcher.tasks.AsyncAssetManager.ensureMenuEngine(activity);
             javaArgList.add("-Ddrex.menu.dir=" + instance.ensureMenuTheme().getAbsolutePath());
             javaArgList.add("-Xbootclasspath/a:" + menuJar.getAbsolutePath());

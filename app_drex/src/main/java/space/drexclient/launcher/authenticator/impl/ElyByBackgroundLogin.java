@@ -29,7 +29,7 @@ import java.util.concurrent.Callable;
 public class ElyByBackgroundLogin implements BackgroundLogin {
     public static final BackgroundLogin.Creator CREATOR = ElyByBackgroundLogin::new;
 
-    private static final String authTokenUrl = BuildConfig.DREX_ELY_BASE_URL + "/token";
+    private static final String authTokenUrl = "https://account.ely.by/api/oauth2/v1/token";
     private static final String accountInfoUrl = "https://account.ely.by/api/account/v1/info";
 
     private OAuthTokenResponse mOAuthData;
@@ -90,13 +90,8 @@ public class ElyByBackgroundLogin implements BackgroundLogin {
     }
 
     private void acquireTokens(boolean isRefresh, String code) throws IOException, PresentableException {
-        if (BuildConfig.DREX_ELY_CLIENT_ID.isEmpty() || BuildConfig.DREX_ELY_BASE_URL.isEmpty()) throw new IOException("Ely.by login is not configured for this Drex build.");
         URL url = new URL(authTokenUrl);
-
-        String formData = CommonLoginUtils.convertToFormData(
-                isRefresh ? "refresh_token" : "code", code,
-                "grant_type", isRefresh ? "refresh_token" : "authorization_code"
-        );
+        String formData=ElyGrant.form(isRefresh,code);
         mOAuthData = CommonLoginUtils.exchangeAuthCode(url, formData);
         mExpiresAt = mOAuthData.expiresIn*1000 + System.currentTimeMillis();
     }

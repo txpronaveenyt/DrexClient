@@ -12,3 +12,27 @@ shadowJar {
     archiveFileName = 'drex-menu.jar'
     relocate 'org.objectweb.asm', 'space.drexclient.menu.asm'
 }
+
+// Keep camera mixins in a separate Fabric JAR so vanilla profiles can still use the menu.
+sourceSets {
+    camera {
+        java.srcDir '../drex-camera/src/main/java'
+        resources.srcDir '../drex-camera/src/main/resources'
+        compileClasspath += sourceSets.main.output
+    }
+}
+dependencies { cameraCompileOnly 'net.fabricmc:sponge-mixin:0.16.5+mixin.0.8.7' }
+tasks.named('compileCameraJava') {
+    dependsOn tasks.named('compileJava')
+    options.compilerArgs += ['-proc:none']
+}
+def cameraJar = tasks.register('cameraJar', Jar) {
+    archiveFileName = 'drex-camera.jar'
+    destinationDirectory = layout.buildDirectory.dir('camera')
+    from sourceSets.camera.output
+}
+// compileCameraJava needs main classes only. Avoid a dependency on processResources.
+sourceSets.camera.compileClasspath = configurations.cameraCompileClasspath + files(tasks.named('compileJava').flatMap { it.destinationDirectory })
+tasks.named('processResources') {
+    from(cameraJar) { into 'camera' }
+}

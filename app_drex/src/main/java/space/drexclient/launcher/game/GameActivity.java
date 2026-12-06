@@ -86,13 +86,13 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     public static final String INTENT_LAUNCH_CLASSPATH = "intent_classpath";
 
     public static TouchCharInput touchCharInput;
-    private GameView launcherGLView;
+    GameView launcherGLView;
     private static WeakReference<GameCursorView> weakCursor;
     private LoggerView loggerView;
-    private View mDrawerPullButton;
+    View mDrawerPullButton;
     private GyroControl mGyroControl = null;
-    private ControlLayout mControlLayout;
-    private HotbarView mHotbarView;
+    ControlLayout mControlLayout;
+    HotbarView mHotbarView;
     private int requestedScale;
     private final MCOptionUtils.MCOptionListener guiScaleListener = () -> runOnUiThread(() -> {
         int scale = MCOptionUtils.requestedGuiScale();
@@ -109,7 +109,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     Account account;
 
     private ArrayAdapter<String> gameActionArrayAdapter;
-    private AdapterView.OnItemClickListener gameActionClickListener;
+    AdapterView.OnItemClickListener gameActionClickListener;
     public ArrayAdapter<String> ingameControlsEditorArrayAdapter;
     public AdapterView.OnItemClickListener ingameControlsEditorListener;
     private GameService.LocalBinder mServiceBinder;
@@ -646,17 +646,11 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     public void onClickedMenu() {
-        if (!isInEditor && Platform.isGrabbing()) CallbackBridge.sendKeyPress(KeyEvent.KEYCODE_ESCAPE);
-        else openLauncherDrawer();
+        openLauncherDrawer();
     }
 
     void openLauncherDrawer() {
-        ArrayAdapter<String> actions = isInEditor ? ingameControlsEditorArrayAdapter : gameActionArrayAdapter;
-        AdapterView.OnItemClickListener listener = isInEditor ? ingameControlsEditorListener : gameActionClickListener;
-        if (actions == null || listener == null) return;
-        new AlertDialog.Builder(this)
-                .setAdapter(actions, (dialog, index) -> listener.onItemClick(null, null, index, actions.getItemId(index)))
-                .show();
+        DrexDeck.open(this);
     }
 
     @Override

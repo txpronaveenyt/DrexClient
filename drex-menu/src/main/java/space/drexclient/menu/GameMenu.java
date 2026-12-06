@@ -4,7 +4,7 @@ import java.io.*;
 import java.util.*;
 
 public final class GameMenu {
-    private enum Page { MODS, BASE, EDIT, MODULES, NOTICE, ACCOUNT, REMOVE_ACCOUNT, ADD_ACCOUNT, LOCAL_ACCOUNT, MAP, PLACES, PLACE, ICONS, NAV }
+    private enum Page { QUIT_GAME, PRISM, EMOTES, STORE, CLOSET, STYLE, CAMERA, MANAGER, MODS, BASE, EDIT, MODULES, NOTICE, ACCOUNT, REMOVE_ACCOUNT, ADD_ACCOUNT, LOCAL_ACCOUNT, MAP, PLACES, PLACE, ICONS, NAV }
     private static final int WHITE=0xfff5f4f5,GRAY=0xffc4c0c2,RED=0xffec3657,INK=0xed161416;
     private static GameMenu ui;
     private static Object failedScreen;
@@ -16,15 +16,28 @@ public final class GameMenu {
     private String placeName="", bindTarget="key";
     private Page placeBack=Page.MAP, navBack=Page.EDIT;
     private boolean naming,replaceText;
+    private ProfileMods manager;
+    private String browseKind="mod";
+    private boolean cameraLoaded,managerBusy,browse;
+    private int rowOffset;
+    private String searchText="",managerStatus="";
+    private List<ProfileMods.Mod> diskMods=Collections.emptyList();
+    private List<ProfileMods.Result> results=Collections.emptyList();
+    private ProfileMods.Mod selected;
+    private String confirm="";
     private int inputField,iconPage;
     private final String[] coordinates={"","",""};
     private String placeIcon="",iconSearch="";
     private String editText(){
+        if(page==Page.STORE)return redeemInput;
+        if(page==Page.MANAGER)return searchText;
         if(page==Page.LOCAL_ACCOUNT)return localName;
         if(page==Page.ICONS)return iconSearch;
         return inputField==0?placeName:coordinates[inputField-1];
     }
     private void editText(String value){
+        if(page==Page.STORE){redeemInput=value.toUpperCase(Locale.ROOT);return;}
+        if(page==Page.MANAGER){searchText=value;return;}
         if(page==Page.LOCAL_ACCOUNT){localName=value;return;}
         if(page==Page.ICONS){iconSearch=value;iconPage=0;}
         else if(inputField==0)placeName=value;else coordinates[inputField-1]=value;
@@ -38,7 +51,7 @@ public final class GameMenu {
     private boolean atlasError;
     public static float brightness(float vanilla){return ui!=null && ui.hud.enabled("Fullbright",false)?1f:vanilla;}
     public static boolean character(int cp){
-        if(ui==null || !ui.naming || (ui.page!=Page.PLACE && ui.page!=Page.ICONS && ui.page!=Page.LOCAL_ACCOUNT) || !Character.isValidCodePoint(cp))return false;
+        if(ui==null || !ui.naming || (ui.page!=Page.STORE && ui.page!=Page.PLACE && ui.page!=Page.ICONS && ui.page!=Page.LOCAL_ACCOUNT && ui.page!=Page.MANAGER) || !Character.isValidCodePoint(cp))return false;
         if(ui.openingPlaceKey>=0 && Character.toUpperCase(cp)==ui.openingPlaceKey){
             ui.openingPlaceKey=-1;return true;
         }
@@ -62,12 +75,14 @@ public final class GameMenu {
     private static final String[] GROUPS={"All","HUD","World","Network"};
     private interface Action {void run() throws Exception;}
     private static final class Hit {
-        final int x,y,w,h;final Action action;
+        final int x,y,w,h;final Action action; Action secondary;
         Hit(int x,int y,int w,int h,Action action){this.x=x;this.y=y;this.w=w;this.h=h;this.action=action;}
         boolean at(int x,int y){return x>=this.x&&x<this.x+w&&y>=this.y&&y<this.y+h;}
     }
+    private final PlayerVitals vitals;
+    private boolean healthError,effectsError;
     private GameMenu(GameAccess access) throws Exception {
-        a=access;
+        a=access;vitals=new PlayerVitals(access);installBedrockPreset();cameraLoaded=a.loaded("drex_camera");
         hud=new HudModules(new File(System.getProperty("drex.menu.dir",new File(a.directory,"config/drexclient/menu").getPath())));
         atlas=new WorldAtlas(a);mini=atlas.new Surface(56,56);chart=atlas.new Surface(144,80);
         try { account=(String)a.call(a.call(a.mc,"session"),"user"); }
@@ -116,6 +131,9 @@ public final class GameMenu {
         return ui.badges.decorate(ui.a,original,entry);
     }
 
+    public static void tabIcon(Object ctx,Object name,int x,int y){
+        if(ui!=null)ui.badges.drawTab(ui.a,ctx,name,x,y);
+    }
     private static Class<?> unsupportedHud;
     private static Object frameContext;
     public static void beginHud(Object ctx){frameContext=ctx;}
@@ -127,8 +145,10 @@ public final class GameMenu {
             try { ui=new GameMenu(new GameAccess(ctx,true)); }
             catch(Exception | LinkageError e){unsupportedHud=ctx.getClass();return;}
         }
-        ui.badges.tick(ui.a,ui.hud.enabled("Drex badges",true));
+        ui.badges.tick(ui.a,true);
         try{
+            DrexCamera.check(ui.a.get("mc","world",ui.a.mc));
+            if(ui.a.current()!=null)DrexCamera.reset();
             if(ui.a.current()==null){
                 ui.g=ctx;ui.size(ctx);ui.drawHud(false);hudAvailable(true);
             }
@@ -139,6 +159,7 @@ public final class GameMenu {
         width=(int)a.call(ctx,"width");height=(int)a.call(ctx,"height");
     }
     private void draw(Object sc,Object ctx,int x,int y,boolean isTitle)throws Exception{
+        DrexCamera.reset();
         if(sc!=screen){
             if(isTitle){page(Page.BASE);fromWorld=false;panoramaFailed=false;}
             nativeButtons.clear();labels.clear();
@@ -166,7 +187,15 @@ public final class GameMenu {
         }else rect(0,0,width,height,0x9206090b);
         switch(page){
             case BASE: if(isTitle)home();else pause();toolbar();break;
+            case CAMERA: cameraMenu();break;
+            case MANAGER: managerMenu();break;
             case EDIT: editor();break;
+            case STYLE: style();break;
+            case PRISM: prism();break;
+            case QUIT_GAME: menuCard("Close Minecraft?","Back to menu",()->page(Page.BASE),"Exit game",()->press(nativeButtons.get("menu.quit")));break;
+            case EMOTES: emoteMenu();break;
+            case STORE: storeMenu();break;
+            case CLOSET: closetMenu();break;
             case MODULES: modules();break;
             case MAP: worldMap();break;
             case PLACES: places();break;
@@ -277,10 +306,10 @@ public final class GameMenu {
         if(nativeButtons.containsKey("menu.multiplayer"))nativeButton("menu.multiplayer",x,y,bw,bh,7,false);
         else button(x,y,bw,bh,"Multiplayer",7,false,()->notice("Multiplayer","Unavailable in the Minecraft demo."));
         y+=bh+gap;
-        button(x,y,bw,bh,"Cosmetics",8,false,()->notice("Cosmetics","Coming soon"));y+=bh+gap;
-        button(x,y,bw,bh,"Mods",2,false,()->{if(a.mods)page(Page.MODS);else notice("Mods","The mod list is available in Fabric profiles.");});y+=bh+gap;
-        button(x,y,bw,bh,"Store",9,false,()->notice("Store","Coming soon"));y+=bh+Math.max(6,bh/2);
-        nativeButton("menu.quit",x+12,y,bw-24,bh,10,true);
+        button(x,y,bw,bh,"Cosmetics",8,false,()->page(Page.CLOSET));y+=bh+gap;
+        button(x,y,bw,bh,"Browse",2,false,this::openManager);y+=bh+gap;
+        button(x,y,bw,bh,"Store",9,false,()->page(Page.STORE));y+=bh+Math.max(6,bh/2);
+        if(nativeButtons.containsKey("menu.quit"))button(x+12,y,bw-24,bh,labels.get("menu.quit"),10,true,()->page(Page.QUIT_GAME));
         int left=x+bw+6, right=width-5;
         int labelWidth=Math.min(right-left,Math.max(64,a.width(account)+24));
         int size=Math.min(98,Math.min(height/3,(right-left)*164/112));
@@ -311,10 +340,341 @@ public final class GameMenu {
         if(a.replay){button(x,y,s,s,"",4,false,()->a.replayViewer());x-=s+3;}
         button(x,y,s,s,"",3,false,()->a.screen(a.cls("chat").getConstructor(a.cls("screen"),a.cls("optsClass")).newInstance(screen,a.get("mc","opts",a.mc))));x-=s+3;
         button(x,y,s,s,"",2,false,()->page(Page.MODULES));x-=s+3;
+        if(a.mods){button(x-s,y,s*2,s,"Browse",-1,false,this::openManager);x-=s*2+3;}
+        if(!title)button(x,y,s,s,"",8,false,()->page(Page.CLOSET));
 
     }
     private List<String[]> installed;
     private int modPage;
+    private String gameVersion()throws Exception{
+        Class<?> api=Class.forName("net.fabricmc.loader.api.FabricLoader",false,a.loader);
+        Object loader=api.getMethod("getInstance").invoke(null);
+        Object container=((Optional<?>)api.getMethod("getModContainer",String.class).invoke(loader,"minecraft")).get();
+        Object metadata=Class.forName("net.fabricmc.loader.api.ModContainer",false,a.loader).getMethod("getMetadata").invoke(container);
+        Object version=Class.forName("net.fabricmc.loader.api.metadata.ModMetadata",false,a.loader).getMethod("getVersion").invoke(metadata);
+        return (String)Class.forName("net.fabricmc.loader.api.Version",false,a.loader).getMethod("getFriendlyString").invoke(version);
+    }
+    private void cameraMenu()throws Exception{
+        int w=Math.min(260,width-16),x=(width-w)/2,y=Math.max(3,height/2-61);
+        rect(x,y,w,121,INK);rect(x,y,w,2,RED);text("Drex Camera",width/2,y+8,WHITE);
+        if(!cameraLoaded){
+            boolean compatible=a.mods && Arrays.asList("1.20.1","1.21.1","1.21.11").contains(gameVersion());
+            text(compatible?"Install once, then restart this profile":"Fabric 1.20.1 / 1.21.1 / 1.21.11",width/2,y+32,GRAY);
+            button(x+8,y+52,w-16,20,"Install camera controls",-1,true,compatible?this::installCamera:null);
+        }else{
+            button(x+8,y+24,w-16,20,"Hold Z · smooth zoom "+(hud.enabled("cameraZoom",true)?"ON":"OFF"),-1,false,()->toggle("cameraZoom",true));
+            button(x+8,y+47,w-16,20,"Toggle C · freecam "+(hud.enabled("cameraFree",true)?"ON":"OFF"),-1,false,()->toggle("cameraFree",true));
+            text("Wheel: zoom   WASD / Space / Shift: fly",width/2,y+76,GRAY);
+        }
+        button(x+8,y+96,w-16,18,"Back",-1,false,()->page(Page.MODULES));
+    }
+    private void installCamera()throws Exception{
+        java.nio.file.Path dir=new File(a.directory,"mods").toPath();java.nio.file.Files.createDirectories(dir);
+        java.nio.file.Path dest=dir.resolve("drex-camera.jar"),off=dir.resolve("drex-camera.jar.disabled");
+        if(java.nio.file.Files.exists(off) && !java.nio.file.Files.exists(dest))java.nio.file.Files.move(off,dest);
+        else if(!java.nio.file.Files.exists(dest)){
+            java.nio.file.Path tmp=java.nio.file.Files.createTempFile(dir,".drex-camera-",".tmp");
+            try(InputStream in=GameMenu.class.getResourceAsStream("/camera/drex-camera.jar")){
+                if(in==null)throw new IOException("Camera component missing");
+                java.nio.file.Files.copy(in,tmp,java.nio.file.StandardCopyOption.REPLACE_EXISTING);java.nio.file.Files.move(tmp,dest);
+            }finally{java.nio.file.Files.deleteIfExists(tmp);}
+        }
+        notice("Drex Camera","Installed. Restart this game profile.");
+    }
+    private CosmeticLink closet;
+    private int slot,styleIndex;
+    private boolean closetBusy;
+    private String closetStatus="";
+    private void wardrobeAction(String action)throws Exception{
+        if(closetBusy)return;
+        if(closet==null)closet=new CosmeticLink(a);
+        String kind=CosmeticLink.slots[slot],item=action.equals("emote")?emote:action.equals("redeem")?redeemInput.trim():CosmeticLink.catalog[slot][styleIndex];
+        final boolean playing=action.equals("emote");
+        final Object initialWorld=playing?a.get("mc","world",a.mc):null;
+        if(playing && !hasPosePlayer())return;
+        closetBusy=true;closetStatus="Connecting…";
+        Thread worker=new Thread(()->{String result;
+            try{result=closet.run(action,kind,item);}catch(Exception e){result=e.getMessage()==null?"Connection failed":e.getMessage();}
+            final String message=result;((java.util.concurrent.Executor)a.mc).execute(()->{closetBusy=false;closetStatus=message;if(playing && message.startsWith("Playing "))try{
+                if(initialWorld==a.get("mc","world",a.mc))playPose(item);
+            }catch(Exception failure){error(failure);}
+            if(message.equals("Premium unlocked"))redeemInput="";});
+        },"Drex wardrobe");worker.setDaemon(true);worker.start();
+    }
+    private boolean hasPosePlayer(){
+        try{
+            Class.forName("space.drexclient.wardrobe.SharedWardrobe",false,a.loader).getMethod("playLocal",String.class);
+            return true;
+        }catch(ClassNotFoundException missing){
+            closetStatus="Enable Drex Cosmetics in Fabric 1.21.1 or 1.21.11.";
+        }catch(NoSuchMethodException old){
+            closetStatus="Update Drex Cosmetics and relaunch this profile.";
+        }catch(LinkageError incompatible){
+            closetStatus="Drex Cosmetics is incompatible with this profile.";
+        }
+        return false;
+    }
+    private void playPose(String item)throws Exception{
+        Class.forName("space.drexclient.wardrobe.SharedWardrobe",true,a.loader).getMethod("playLocal",String.class).invoke(null,item);
+        if(page==Page.EMOTES && a.current()==screen)closeEditor();
+    }
+    private String redeemInput="";
+    private final java.util.Map<String,Object> previews=new java.util.HashMap<>();
+    private static final String[][] STORE={
+        {"phoenix","Crimson Drake","Wings","Premium","3","0"},{"frost","Ion Blades","Wings","Premium","3","1"},
+        {"drex","Drex Mark","Badge","Default","0","0"},{"crown","Solstice Crown","Badge","Premium","0","2"},
+        {"comet","Nova Trail","Badge","Premium","0","3"},{"ranger","Ranger","Skin","Premium","1","0"},
+        {"ember","Ember","Cape","Premium","2","0"},{"wisp","Wisp","Pet","Premium","4","0"},
+        {"flare","Flare","Fist animation","Premium","5","0"},{"spark","Spark","Fist animation","Premium","5","1"},
+        {"fox","Ember Fox","Pet","Premium","4","1"},{"bee","Honey Bee","Pet","Premium","4","3"},{"panda","Panda","Pet","Premium","4","2"},
+        {"astral","Astral Scout","Skin","Premium","1","1"},{"cinder","Cinder Guard","Skin","Premium","1","2"},
+        {"eclipse","Eclipse","Cape","Premium","2","2"},{"tide","Tide","Cape","Premium","2","1"},
+        {"aurora","Aurora","Wings","Premium","3","2"},{"onyx","Onyx","Wings","Premium","3","3"},{"starfall","Starfall","Wings","Premium","3","4"}};
+    private static final String[] POSE_NAMES={"Wave","Bow","Cheer","Boxing","Dance"};
+    private static final String[] EMOJI={"smile","heart","star","flame","rainbow"};
+    private void emoteMenu()throws Exception{
+        int w=Math.min(292,width-8),h=100,x=(width-w)/2,y=(height-h)/2;
+        glass(x,y,w,h,211);text("Emotes",width/2,y+8,WHITE);
+        int cell=(w-12)/5;
+        for(int i=0;i<EMOJI.length;i++){
+            final String id=EMOJI[i];int bx=x+6+i*cell;
+            button(bx,y+23,cell-2,43,"",-1,false,closetBusy?null:()->{emote=id;wardrobeAction("emote");});
+            Object tex=previews.get(id);
+            if(tex==null)try(InputStream in=GameMenu.class.getResourceAsStream("/store/"+id+".png")){
+                Object img=a.method(a.cls("image"),"read",InputStream.class).invoke(null,in);
+                tex=a.registerTexture(a.newTexture(img),"emoji_"+id);previews.put(id,tex);
+            }
+            a.blit(g,tex,bx+cell/2-12,y+24,24,24,48,32,32,32,128,96);
+            text(POSE_NAMES[i],bx+cell/2,y+49,WHITE);text("Premium",bx+cell/2,y+69,RED);
+        }
+        text(fit(closetStatus,w-16),width/2,y+84,GRAY);
+    }
+    private String emote="";
+    private void storeMenu()throws Exception{
+        int w=Math.min(320,width-10),h=139,x=(width-w)/2,y=(height-h)/2;
+        glass(x,y,w,h,225);rect(x,y,w,2,RED);
+        text("Drex Premium",width/2,y+10,WHITE);
+        text("Redeem an account key",width/2,y+26,GRAY);
+        int field=w-70;
+        button(x+8,y+44,field,21,redeemInput.isEmpty()?"Enter premium key":fit(redeemInput,field-12),-1,naming,()->focusField(0));
+        button(x+w-58,y+44,50,21,"Paste",-1,false,()->{
+            Class<?> glfw=Class.forName("org.lwjgl.glfw.GLFW",true,a.loader);
+            long window=(Long)glfw.getMethod("glfwGetCurrentContext").invoke(null);
+            String value=(String)glfw.getMethod("glfwGetClipboardString",long.class).invoke(null,window);
+            if(value!=null && value.trim().length()<=64)editText(value.trim());
+        });
+        button(x+8,y+72,w-16,21,closetBusy?"Checking…":"Redeem key",-1,true,closetBusy?null:()->{
+            naming=false;
+            if(!redeemInput.matches("DREX-[0-9A-F]{32}")){closetStatus="Enter the full DREX key";return;}
+            wardrobeAction("redeem");
+        });
+        text(fit(closetStatus,w-12),width/2,y+99,GRAY);
+        button(x+8,y+115,w/2-10,16,"Link account",-1,false,()->page(Page.CLOSET));
+        button(x+w/2+2,y+115,w/2-10,16,"Back",-1,false,()->page(Page.BASE));
+    }
+    private void closetMenu()throws Exception{
+        int w=Math.min(width-8,332),h=154,x=(width-w)/2,y=(height-h)/2;
+        glass(x,y,w,h,202);rect(x,y,w,2,RED);text("Drex Wardrobe",width/2,y+8,WHITE);
+        int n=(w-12)/6;String[] groups={"Badge","Skin","Cape","Wings","Pet","Fist"};
+        for(int i=0;i<6;i++){final int k=i;button(x+6+i*n,y+22,n-1,16,groups[i],-1,i==slot,()->{slot=k;styleIndex=0;});}
+        String[] options=CosmeticLink.catalog[slot];String selected=options[styleIndex],caption=selected,tier="";
+        for(String[] item:STORE)if(item[0].equals(selected)){caption=item[1];tier=item[3];break;}
+        int left=w/2-8,right=x+w/2;
+        glass(x+6,y+43,left,62,145);
+        if(!tier.isEmpty()){
+            Object tex=previews.get(selected);
+            if(tex==null)try(InputStream in=GameMenu.class.getResourceAsStream("/store/"+selected+".png")){
+                Object img=a.method(a.cls("image"),"read",InputStream.class).invoke(null,in);
+                tex=a.registerTexture(a.newTexture(img),"wardrobe_"+selected);previews.put(selected,tex);
+            }
+            int size=Math.min(78,left-4);
+            a.blit(g,tex,x+6+(left-size)/2,y+45,size,size*3/4,0,0,128,96,128,96);
+        }else text(selected.equals("custom")?"Custom PNG":"Unequipped",x+6+left/2,y+68,GRAY);
+        button(right,y+43,w/2-6,18,caption+"  ›",-1,false,()->styleIndex=(styleIndex+1)%options.length);
+        text(selected.equals("custom")?(slot==0?"Premium":"Free"):tier,right+(w/2-6)/2,y+66,GRAY);
+        int span=w/2-6;
+        button(right,y+82,slot<=2?span/2-1:span,20,"Equip",-1,true,closetBusy?null:()->wardrobeAction("equip"));
+        if(slot<=2)button(right+span/2+1,y+82,span/2-1,20,"Upload",-1,false,closetBusy?null:()->wardrobeAction("upload"));
+        button(x+6,y+111,w/3-5,18,"Link",-1,false,closetBusy?null:()->wardrobeAction("link"));
+        button(x+w/3+2,y+111,w/3-4,18,"Check link",-1,false,closetBusy?null:()->wardrobeAction("claim"));
+        button(x+2*w/3,y+111,w/3-6,18,"Back",-1,false,()->page(Page.BASE));
+        text(fit(closetStatus,w-12),width/2,y+136,GRAY);
+    }
+    private void openManager()throws Exception{
+        if(!a.mods){notice("Mods","A Fabric profile is required.");return;}
+        if(liveMods==null)liveMods=new LiveMods(a.loader);
+        if(manager==null)manager=new ProfileMods(a.directory,gameVersion(),a.loader);
+        page(Page.MANAGER);confirm="";selected=null;rowOffset=0;browse=false;
+        if(!managerBusy)job(()->"",false);
+    }
+    private LiveMods liveMods;
+    private String installingTitle="";
+    private interface Task{String run()throws Exception;}
+    private void job(Task task){job(task,true);}
+    private void job(Task task,boolean mutation){
+        if(managerBusy)return;
+        manager.progress="";managerBusy=true;confirm="";managerStatus="Working…";
+        Thread worker=new Thread(()->{
+            String message;List<ProfileMods.Mod> files=null;
+            List<ProfileMods.Mod> prior=null;
+            boolean completed=false;
+            try{if(mutation)prior=manager.installed();message=task.run();completed=true;}catch(Exception | LinkageError ex){ex.printStackTrace();message=ex.getMessage()==null?ex.toString():ex.getMessage();}
+            try{files=manager.installed();}catch(Exception | LinkageError ex){ex.printStackTrace();message="Read failed: "+ex.getMessage();}
+            final List<ProfileMods.Mod> baseline=prior;
+            final boolean success=completed;final String status=message;final List<ProfileMods.Mod> snapshot=files;
+            ((java.util.concurrent.Executor)a.mc).execute(()->{
+                if(snapshot!=null){diskMods=snapshot;refreshCatalog(snapshot);}managerBusy=false;selected=null;managerStatus=(success && baseline!=null && snapshot!=null)?liveMods.reconcile(manager,baseline,snapshot,status):status;confirm="";
+                if(!installingTitle.isEmpty()){
+                    if(page==Page.MANAGER){
+                        if(success){browse=false;rowOffset=0;}
+                        notice(success?"Installation complete":"Install failed",managerStatus);
+                    }
+                    installingTitle="";
+                }
+            });
+        },"Drex mod manager");worker.setDaemon(true);worker.start();
+    }
+    private void confirm(String action,Task task){
+        if(action.equals(confirm)){job(task);return;}
+        confirm=action;managerStatus="Tap "+action+" again to confirm";
+    }
+    private static void installBedrockPreset(){
+        java.nio.file.Path dir=new File(System.getProperty("user.home"),"controlmap").toPath();
+        if(!java.nio.file.Files.isDirectory(dir))return;
+        java.nio.file.Path dest=dir.resolve("Drex Bedrock Crosshair.json");
+        if(java.nio.file.Files.exists(dest))return;
+        try(InputStream in=GameMenu.class.getResourceAsStream("/bedrock-crosshair.json")){
+            if(in!=null)java.nio.file.Files.copy(in,dest);
+        }catch(IOException e){System.err.println("Drex touch preset: "+e);}
+    }
+    private Map<String,String> projects=Collections.emptyMap();
+    private Set<String> updates=Collections.emptySet();
+    private int catalogGeneration;
+    private static java.util.concurrent.ExecutorService background(String name){
+        return java.util.concurrent.Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,name);t.setDaemon(true);return t;});
+    }
+    private final java.util.concurrent.ExecutorService catalogWorker=background("Drex catalog"), iconWorker=background("Drex icons");
+    private volatile int iconGeneration;
+    private void refreshCatalog(List<ProfileMods.Mod> mods){
+        int gen=++catalogGeneration;
+        catalogWorker.execute(()->{
+            Map<String,String> ids=new HashMap<>();Set<String> newer=new HashSet<>();
+            try{manager.catalog(mods,ids,newer);}catch(Exception ex){
+                ex.printStackTrace();
+                ((java.util.concurrent.Executor)a.mc).execute(()->{if(gen==catalogGeneration && managerStatus.isEmpty())managerStatus="Update check: "+ex.getMessage();});
+                return;
+            }
+            ((java.util.concurrent.Executor)a.mc).execute(()->{if(gen==catalogGeneration){projects=ids;updates=newer;}});
+        });
+    }
+    private void lookup(){
+        if(managerBusy)return;
+        final String term=searchText.trim();
+        naming=false;managerBusy=true;manager.progress="";managerStatus="Searching Modrinth…";
+        results=Collections.emptyList();rowOffset=0;int gen=++iconGeneration;
+        Thread worker=new Thread(()->{
+            try{
+                List<ProfileMods.Result> found=manager.search(term,browseKind);
+                ((java.util.concurrent.Executor)a.mc).execute(()->{
+                    managerBusy=false;results=found;managerStatus=found.isEmpty()?"No compatible releases found":"";
+                    iconWorker.execute(()->{for(ProfileMods.Result r:found){if(gen!=iconGeneration)return;manager.fetchIcon(r);}});
+                });
+            }catch(Exception | LinkageError error){
+                error.printStackTrace();
+                ((java.util.concurrent.Executor)a.mc).execute(()->{managerBusy=false;managerStatus="Search failed: "+error;});
+            }
+        },"Drex mod search");worker.setDaemon(true);worker.start();
+    }
+    private void install(ProfileMods.Result result){
+        if(managerBusy)return;
+        installingTitle=result.title;
+        if(!browseKind.equals("mod")){job(()->manager.installPack(result,browseKind),false);return;}
+        job(()->{
+            int count=manager.installOrUpdate(result.project,Collections.emptyList());
+            return count==0?result.title+" already installed":result.title+" installed · restart game";
+        });
+    }
+    private static final class Tile{
+        Object id,texture;java.nio.ByteBuffer bytes;int[] previous;
+    }
+    private final List<Tile> tiles=new ArrayList<>();
+    private void logo(int slot,int[] pixels,String title,int x,int y)throws Exception{
+        rect(x,y,22,22,0xb63b354a);
+        if(pixels!=null)try{
+            while(tiles.size()<=slot)tiles.add(new Tile());Tile t=tiles.get(slot);
+            if(t.texture==null){
+                Object img=a.cls("image").getConstructor(int.class,int.class,boolean.class).newInstance(32,32,true);
+                t.bytes=(java.nio.ByteBuffer)Class.forName("org.lwjgl.system.MemoryUtil",false,a.loader).getMethod("memByteBuffer",long.class,int.class).invoke(null,a.field("image","pixels").getLong(img),4096);
+                t.texture=a.newTexture(img);t.id=a.registerTexture(t.texture,"mod_icon");
+            }
+            if(t.previous!=pixels){for(int i=0;i<1024;i++){int c=pixels[i],n=i*4;
+                t.bytes.put(n,(byte)(c>>16));t.bytes.put(n+1,(byte)(c>>8));t.bytes.put(n+2,(byte)c);t.bytes.put(n+3,(byte)(c>>>24));}
+                a.call(t.texture,"refreshTex");t.previous=pixels;}
+            a.blit(g,t.id,x,y,22,22,0,0,32,32,32,32);return;
+        }catch(Exception ignored){}
+        text(title.isEmpty()?"?":title.substring(0,1).toUpperCase(Locale.ROOT),x+11,y+7,WHITE);
+    }
+    private void leftLabel(String value,int x,int y,int room,int color)throws Exception{
+        String label=fit(value,Math.max(2,room));text(label,x+a.width(label)/2,y,color);
+    }
+    private void managerMenu()throws Exception{
+        int w=Math.min(width-6,462),h=Math.min(height-4,233),x=(width-w)/2,y=(height-h)/2;
+        rect(x,y,w,h,0x886b7487);rect(x+1,y+1,w-2,h-2,0xce101423);rect(x+1,y+1,w-2,18,0x68475068);
+        leftLabel("Browse content",x+8,y+6,w/2,WHITE);text("Fabric "+manager.version,x+w*2/3,y+6,GRAY);
+        button(x+w-23,y+2,20,16,"×",-1,false,this::closeEditor);
+        if(managerBusy&&!installingTitle.isEmpty()){
+            text("Installing",width/2,y+h/2-21,WHITE);
+            text(fit(installingTitle,w-18),width/2,y+h/2-6,WHITE);
+            text(fit(manager.progress.isEmpty()?"Finding a compatible download…":manager.progress,w-18),width/2,y+h/2+10,GRAY);
+            return;
+        }
+        int third=(w-12)/3;
+        button(x+4,y+21,third,16,"Installed",-1,!browse,()->{browse=false;rowOffset=0;confirm="";naming=false;});
+        button(x+5+third,y+21,third,16,"Browse",-1,browse,managerBusy?null:()->{browse=true;rowOffset=0;confirm="";if(results.isEmpty()){searchText="";lookup();}});
+        button(x+6+third*2,y+21,third,16,"Mod Menu",-1,false,a.modMenuInstalled?()->a.modMenu(screen):null);
+        int top=y+40,foot=y+h-(browse?33:51);
+        if(browse){
+            String[] kinds={"mod","shader","resourcepack"}, captions={"Mods","Shaders","Resource packs"};
+            for(int k=0;k<3;k++){final String kind=kinds[k];button(x+4+k*third,top,third-1,15,captions[k],-1,browseKind.equals(kind),managerBusy?null:()->{browseKind=kind;lookup();});}
+            top+=17;
+            button(x+4,top,w-65,16,searchText.isEmpty()?"Search Modrinth":searchText,-1,naming,()->focusField(0));
+            button(x+w-58,top,54,16,"Search",-1,true,managerBusy?null:this::lookup);top+=19;
+        }
+        int rows=Math.max(1,(foot-top)/26),count=browse?results.size():diskMods.size();
+        rowOffset=Math.min(rowOffset,Math.max(0,count-1)/rows*rows);
+        for(int i=0;i<rows && rowOffset+i<count;i++){
+            int j=rowOffset+i,py=top+i*26,end=x+w-6;
+            ProfileMods.Result r=browse?results.get(j):null;
+            ProfileMods.Mod local=browse?null:diskMods.get(j);
+            if(r!=null&&browseKind.equals("mod"))for(ProfileMods.Mod m:diskMods)if(m.id.equals(projects.get(r.project))){local=m;break;}
+            final ProfileMods.Mod m=local;
+            rect(x+4,py,w-8,24,0x96505669);rect(x+5,py+1,w-10,22,0xbc202536);
+            String title=browse?r.title:m.title;
+            logo(i,browse?r.logo:m.logo,title,x+6,py+1);
+            if(m!=null){
+                if(updates.contains(m.id)){
+                    end-=43;button(end,py+4,42,16,"Update",-1,true,managerBusy?null:()->job(()->manager.installOrUpdate(null,Collections.singletonList(m))+" updated"));
+                }
+                end-=42;button(end,py+4,41,16,"Delete",-1,false,managerBusy?null:()->confirm("Delete "+m.title,()->{manager.remove(m);return "Removed · restart game";}));
+                end-=47;button(end,py+4,46,16,m.enabled?"Disable":"Enable",-1,false,managerBusy?null:()->job(()->manager.toggle(Collections.singletonList(m),!m.enabled)+" changed · restart game"));
+            }else{
+                final Action action=managerBusy?null:()->install(r);
+                hits.add(new Hit(x+4,py,w-8,24,action));
+                end-=58;button(end,py+1,57,22,managerBusy?"Wait…":"Install",-1,!managerBusy,action);
+            }
+            leftLabel(title,x+32,py+3,end-x-36,WHITE);
+            leftLabel(m==null?r.description:m.version+" · "+liveMods.label(m),x+32,py+14,end-x-36,GRAY);
+        }
+        button(x+4,foot,26,15,"‹",-1,false,rowOffset>0?()->rowOffset-=rows:null);
+        button(x+w-30,foot,26,15,"›",-1,false,rowOffset+rows<count?()->rowOffset+=rows:null);
+        text((count==0?0:rowOffset/rows+1)+" / "+((count+rows-1)/rows),width/2,foot+4,GRAY);
+        if(!browse){
+            button(x+4,foot+17,third,15,"Enable all",-1,false,managerBusy?null:()->confirm("Enable all",()->manager.toggle(diskMods,true)+" changed"));
+            button(x+5+third,foot+17,third,15,"Disable all",-1,false,managerBusy?null:()->confirm("Disable all",()->manager.toggle(diskMods,false)+" changed"));
+            button(x+6+third*2,foot+17,third,15,"Update all",-1,false,managerBusy?null:()->confirm("Update all",()->manager.installOrUpdate(null,diskMods)+" updated"));
+        }
+        text(fit(managerBusy&&!manager.progress.isEmpty()?manager.progress:managerStatus.isEmpty()?"H · Browse content":managerStatus,w-10),width/2,y+h-12,GRAY);
+    }
     private void modCatalog()throws Exception {
         if(installed==null)installed=a.installedMods();
         int w=Math.min(300,width-16),x=(width-w)/2,rows=Math.max(1,Math.min(8,(height-65)/22));
@@ -328,7 +688,7 @@ public final class GameMenu {
         }
         int y=top+24+rows*22;
         button(x,y,24,20,"‹",-1,false,modPage>0?()->modPage--:null);
-        button(x+27,y,w/2-30,20,"Manage",-1,false,a.modMenuInstalled?()->a.modMenu(screen):null);
+        button(x+27,y,w/2-30,20,"Manage",-1,false,this::openManager);
         button(x+w/2,y,w/2-27,20,"Back",-1,false,()->page(Page.BASE));
         button(x+w-24,y,24,20,"›",-1,false,modPage<last?()->modPage++:null);
     }
@@ -418,7 +778,7 @@ public final class GameMenu {
                             accountBusy=false;accountStatus="";
                             try{
                                 if(a.current()!=origin || (page!=Page.ACCOUNT && page!=Page.LOCAL_ACCOUNT))return;
-                                session.apply();account=name;System.setProperty("drex.account.mode",online?"Online":"Offline");page(Page.BASE);
+                                session.apply();System.setProperty("drex.cosmetic.realm",online?"microsoft":"local");account=name;System.setProperty("drex.account.mode",online?"Online":"Offline");page(Page.BASE);
                             }catch(Exception e){notice("Accounts","Could not apply the profile on this version.");}
                         });
                     }
@@ -457,14 +817,80 @@ public final class GameMenu {
     private void toggle(String key,boolean def)throws IOException{
         hud.set(key,!hud.enabled(key,def));hud.save();
     }
+    private int editing;
+    private String pref(int i,String key){return "style."+i+"."+key;}
+    private boolean option(int i,String key){return hud.enabled(pref(i,key),true);}
+    private void glass(int x,int y,int w,int h,int opacity)throws Exception{
+        if(w<3||h<3)return;
+        rect(x+1,y,w-2,h,opacity<<24|0x341822);
+        rect(x+1,y+1,w-2,(h-2)/2,0x255e414c);
+        rect(x+2,y,w-4,1,0x91cd7486);
+        rect(x,y+1,1,h-2,0x77794b59);rect(x+w-1,y+1,1,h-2,0x66452e38);
+        rect(x+1,y+h-1,w-2,1,0x74442130);
+    }
+    private void styleFlag(int x,int y,int w,String key,String caption)throws Exception{
+        boolean on=option(editing,key);
+        button(x,y,w,17,caption+"   "+(on?"On":"Off"),-1,on,()->toggle(pref(editing,key),true));
+    }
+    private void style()throws Exception{
+        int w=Math.min(width-12,218),x=(width-w)/2;
+        int rows=editing==13?8:2,h=44+rows*19,y=(height-h)/2;
+        glass(x,y,w,h,232);
+        text(HudModules.NAMES[editing],width/2,y+8,WHITE);
+        int yy=y+24;
+        if(editing==12){
+            styleFlag(x+7,yy,w-14,"gold","Golden hearts");
+            int scale=hud.number(pref(editing,"scale"),100);
+            button(x+7,yy+19,w-14,17,"Heart size   "+scale+"%",-1,false,()->{hud.set(pref(editing,"scale"),scale==100?125:scale==125?75:100);hud.save();});
+        }else{
+            int opacity=hud.number(pref(editing,"opacity"),190);
+            button(x+7,yy,w-14,17,"Glass opacity   "+Math.round(opacity*100f/255)+"%",-1,false,()->{hud.set(pref(editing,"opacity"),opacity==190?230:opacity==230?125:190);hud.save();});
+            styleFlag(x+7,yy+19,w-14,"icon","Show icon");
+            if(editing==13){
+                styleFlag(x+7,yy+38,w-14,"level","Effect level");styleFlag(x+7,yy+57,w-14,"timer","Countdown");
+                styleFlag(x+7,yy+76,w-14,"bar","Duration bar");styleFlag(x+7,yy+95,w-14,"color","Use effect colour");
+                int anchor=Math.floorMod(hud.number("potion.anchor",0),6);
+                String[] anchors={"Bottom left","Bottom centre","Bottom right","Top left","Top centre","Top right"};
+                button(x+7,yy+114,w-14,17,"Position   "+(hud.enabled("potion.custom",false)?"Custom":anchors[anchor]),-1,false,()->{hud.set("potion.custom",false);hud.set("potion.anchor",(anchor+1)%6);hud.save();});
+                button(x+7,yy+133,w-14,17,"Move potion timers",-1,false,()->page(Page.EDIT));
+            }
+        }
+        button(x+7,y+h-19,w-14,16,"Back",-1,false,()->page(Page.MODULES));
+    }
+    private String prismStatus="";
+    private String prismRenderer;
+    private void prism()throws Exception{
+        int w=Math.min(300,width-12),h=Math.min(164,height-8),x=(width-w)/2,y=(height-h)/2;
+        glass(x,y,w,h,225);text("DrexShaders",width/2,y+7,WHITE);
+        int half=(w-18)/2;
+        button(x+7,y+24,w-14,17, "DrexShaders   "+(hud.enabled("prism.enabled",false)?"On":"Off"),-1,hud.enabled("prism.enabled",false),()->{toggle("prism.enabled",false);prismStatus="Tap Apply to render changes";});
+        boolean low=hud.enabled("fusion.low",false);
+        button(x+7,y+46,half,18,"Lowest Mobile",-1,low,()->{hud.set("fusion.low",true);hud.save();prismStatus="Tap Apply";});
+        button(x+11+half,y+46,half,18,"Ultra Mobile",-1,!low,()->{hud.set("fusion.low",false);hud.save();prismStatus="Tap Apply";});
+        String raysKey="fusion.rays."+(low?"Lowest_Mobile":"Ultra_Mobile");
+        boolean rays=hud.enabled(raysKey,!low);
+        button(x+7,y+71,w-14,18,"Sun shafts   "+(rays?(low?"Depth-based":"Volumetric"):"Off"),-1,rays,()->{toggle(raysKey,!low);prismStatus="Tap Apply";});
+        text(prismRenderer+"  /  Built-in",width/2,y+95,GRAY);
+        text(fit(prismStatus,w-14),width/2,y+110,WHITE);
+        button(x+7,y+h-24,half,17,"Back",-1,false,()->page(Page.MODULES));
+        button(x+11+half,y+h-24,half,17,"Apply",-1,true,()->{
+            try{prismStatus=PrismShaders.apply(a.loader,a.directory,hud);}
+            catch(Exception|LinkageError error){error.printStackTrace();prismStatus="Could not apply. See game log.";}
+        });
+    }
     private void modules()throws Exception{
         int w=Math.min(width-14,412),h=Math.min(height-10,223),x=(width-w)/2,y=(height-h)/2;
-        rect(x,y,w,h,0xfa171518);rect(x,y,w,2,RED);
+        glass(x,y,w,h,205);
         text("Drex Settings",x+43,y+10,WHITE);
-        int bindW=Math.min(105,w/3);
+        int bindW=Math.min(74,w/5);
         String bind=binding?"Press a key…":keyName();
         button(x+w-bindW-30,y+5,bindW,18,bind,-1,false,()->{bindTarget="key";binding=true;});
-        button(x+Math.min(100,w/4),y+5,Math.min(85,w/4),18,"Map & light",-1,false,()->{navBack=Page.MODULES;page(Page.NAV);});
+        button(x+w/5,y+5,w/5-2,18,"Map & light",-1,false,()->{navBack=Page.MODULES;page(Page.NAV);});
+        if(prismRenderer==null)prismRenderer=PrismShaders.renderer(a.loader);
+        if(prismRenderer.isEmpty()){
+            rect(x+2*w/5,y+5,w/5-2,18,0xff282629);
+            text(fit("Shaders (unavailable)",w/5-6),x+2*w/5+(w/5-2)/2,y+10,0xff958c90);
+        }else button(x+2*w/5,y+5,w/5-2,18,"Shaders",-1,false,()->{hud.set("prism.enabled",PrismShaders.selected(a.loader,prismRenderer,hud.enabled("prism.enabled",false)));prismStatus="";page(Page.PRISM);});
         button(x+w-25,y+5,20,18,"×",-1,false,()->page(Page.EDIT));
         int tabW=Math.min(48,(w-72)/5);
         for(int i=0;i<GROUPS.length;i++){
@@ -472,8 +898,14 @@ public final class GameMenu {
             button(x+6+i*(tabW+1),y+29,tabW,17,GROUPS[i],-1,group==i,()->{group=index;focus=-1;});
         }
         int afterTabs=x+7+4*(tabW+1);
+        int cameraW=Math.max(42,(x+w-afterTabs)/2);
+        button(afterTabs,y+29,cameraW-2,17,"Camera",-1,false,()->page(Page.CAMERA));afterTabs+=cameraW;
         button(afterTabs,y+29,x+w-6-afterTabs,17,query.isEmpty()?(searching?"Type a name…":"Search"):query,-1,searching,()->searching=!searching);
-        int colW=(w-15)/4,cardH=Math.min(54,(h-58)/3),i=0;
+        int matches=0;
+        for(int m=0;m<HudModules.NAMES.length;m++)
+            if((group==0||GROUPS[group].equals(HudModules.GROUP[m]))&&HudModules.NAMES[m].toLowerCase(Locale.ROOT).contains(query))matches++;
+        int rows=Math.max(3,(matches+3)/4);
+        int colW=(w-15)/4,cardH=Math.min(54,(h-54-(rows-1)*3)/rows),i=0;
         for(int m=0;m<HudModules.NAMES.length;m++){
             String name=HudModules.NAMES[m];
             if(group!=0&&!GROUPS[group].equals(HudModules.GROUP[m]))continue;
@@ -481,11 +913,16 @@ public final class GameMenu {
             int bx=x+6+i%4*(colW+1),by=y+51+i/4*(cardH+3);
             boolean on=hud.enabled(name,m==0);final int index=m;
             Hit hit=new Hit(bx,by,colW,cardH,()->toggle(name,index==0));boolean hover=hit.at(mx,my)||focus==hits.size();hits.add(hit);
-            rect(bx,by,colW,cardH,hover?0xff45353e:0xff2a272b);rect(bx,by,colW,1,on?hud.accent:0xff555055);
-            text(fit(name,colW-4),bx+colW/2,by+6,WHITE);
-            if(cardH>=40)icon(11+m,bx+colW/2-6,by+cardH/2-6,12);
-            rect(bx+4,by+cardH-16,colW-8,12,on?0xff67243a:0xff38363a);
-            text(on?"Enabled":"Disabled",bx+colW/2,by+cardH-14,on?0xffffc6d3:GRAY);i++;
+            hit.secondary=()->{editing=index;page(Page.STYLE);};
+            glass(bx,by,colW,cardH,hover?230:180);
+            int iy=by+Math.max(2,(cardH-22)/2);
+            if(m<12)icon(11+m,bx+5,iy,11);
+            text(fit(name,colW-20),bx+colW/2+6,iy+1,WHITE);
+            int sy=by+cardH-10;
+            rect(bx+7,sy+2,5,3,on?RED:0xff756973);
+            text(on?"On":"Off",bx+25,sy,GRAY);
+            Hit gear=new Hit(bx+colW-21,sy-3,20,13,hit.secondary);gear.secondary=hit.secondary;hits.add(gear);
+            text("•••",bx+colW-11,sy-1,WHITE);i++;
         }
     }
     private void drawHud(boolean editor)throws Exception{
@@ -502,14 +939,67 @@ public final class GameMenu {
         int top = hudEdge(insets >>> 16, height), bottom = hudEdge(insets >>> 48, height);
         int maxWidth = width - left - right, h = 14, ly = height - top - bottom - h;
         if (ly < 0 || maxWidth < 12 + a.width("…")) return;
-        for(int i=0;i<HudModules.NAMES.length;i++){
+        if(vitals.supported && !editor)try{
+            vitals.drawPlayers(g,width,height,hud.enabled("Player Health",false),badges,option(12,"gold"),hud.number(pref(12,"scale"),100));
+        }catch(Exception|LinkageError e){if(!healthError){e.printStackTrace();healthError=true;}}
+        if(vitals.supported && (editor||hud.enabled("Potion Timers",false)))try{
+            List<PlayerVitals.Effect> effects=vitals.effects();
+            int anchor=Math.floorMod(hud.number("potion.anchor",0),6);
+            if(editor&&effects.isEmpty()){
+                PlayerVitals.Effect sample=new PlayerVitals.Effect();
+                sample.name="Potion Timers";sample.level="";sample.time="0:30";sample.color=0xffef4068;sample.ticks=sample.peak=600;
+                effects=Collections.singletonList(sample);
+            }
+            int available=height-bottom-top;
+            int count=Math.min(effects.size(),(available+2)/24);
+            int stackH=Math.max(0,count*24-2),stackW=Math.min(maxWidth,94);
+            for(int n=0;n<count;n++){
+                PlayerVitals.Effect e=effects.get(n);
+                int inset=option(13,"icon")&&e.icon!=null?23:6;
+                String title=e.name+(option(13,"level")?" "+e.level:"");
+                int timerW=option(13,"timer")?a.width(e.time):0;
+                stackW=Math.max(stackW,Math.min(maxWidth,a.width(title)+inset+timerW+16));
+            }
+            int spanX=maxWidth-stackW,spanY=Math.max(0,available-stackH);
+            if(editor&&drag==13){
+                hud.set("potion.custom",true);
+                hud.set("potion.x",Math.round(1000f*Math.max(0,Math.min(spanX,mx-offsetX-left))/Math.max(1,spanX)));
+                hud.set("potion.y",Math.round(1000f*Math.max(0,Math.min(spanY,my-offsetY-top))/Math.max(1,spanY)));
+            }
+            boolean custom=hud.enabled("potion.custom",false);
+            final int rowX=left+(custom?Math.round(spanX*Math.max(0,Math.min(1000,hud.number("potion.x",0)))/1000f):spanX*(anchor%3)/2);
+            final int firstY=top+(custom?Math.round(spanY*Math.max(0,Math.min(1000,hud.number("potion.y",0)))/1000f):anchor>=3?0:Math.max(0,spanY-18));
+            if(editor&&count>0)hits.add(new Hit(rowX,firstY,stackW,stackH,()->{drag=13;offsetX=mx-rowX;offsetY=my-firstY;}));
+            for(int j=0;j<count;j++){
+                int y=firstY+j*24;
+                PlayerVitals.Effect row=effects.get(j);
+                boolean showIcon=option(13,"icon")&&row.icon!=null;
+                int inset=showIcon?23:6;
+                String caption=row.name+(option(13,"level")?" "+row.level:"");
+                String timer=option(13,"timer")?row.time:"";
+                int tw=a.width(timer),w=stackW;
+                glass(rowX,y,w,22,hud.number(pref(13,"opacity"),190));
+                if(showIcon)a.blit(g,row.icon,rowX+4,y+3,15,15,0,0,18,18,18,18);
+                caption=fit(caption,Math.max(1,w-inset-tw-10));
+                text(caption,rowX+inset+a.width(caption)/2,y+5,WHITE);
+                text(timer,rowX+w-5-tw/2,y+5,0xffffdbe1);
+                if(option(13,"bar")){
+                    int span=w-inset-5;
+                    rect(rowX+inset,y+16,span,2,0x80635159);
+                    int fill=(int)Math.ceil(span*row.fraction());
+                    if(fill>0)rect(rowX+inset,y+16,fill,2,option(13,"color")?row.color:hud.accent);
+                }
+            }
+        }catch(Exception|LinkageError e){if(!effectsError){e.printStackTrace();effectsError=true;}}
+        for(int i=0;i<12;i++){
             if(!hud.enabled(HudModules.NAMES[i],i==0))continue;
             String value=hud.values[i];
             if(value==null){if(!editor)continue;value=HudModules.NAMES[i];}
-            int w = a.width(value) + 12;
+            boolean glyph=option(i,"icon");int pad=glyph?20:10;
+            int w = a.width(value) + pad;
             if (w > maxWidth) {
-                value = fit(value, maxWidth - 12);
-                w = a.width(value) + 12;
+                value = fit(value, maxWidth - pad);
+                w = a.width(value) + pad;
             }
             int lx = maxWidth - w;
             if(editor&&drag==i){
@@ -519,7 +1009,7 @@ public final class GameMenu {
                 hud.set("x"+i,Math.round(100f*x/Math.max(1,lx)));hud.set("y"+i,Math.round(100f*y/Math.max(1,ly)));
             }
             int x=left+hud.pos(i,"x",lx),y=top+hud.pos(i,"y",ly);
-            rect(x,y,w,h,0xc5181719);rect(x,y,2,h,hud.accent);text(value,x+w/2+1,y+3,WHITE);
+            glass(x,y,w,h,hud.number(pref(i,"opacity"),190));if(glyph)icon(11+i,x+3,y+2,10);text(value,x+w/2+(glyph?6:0),y+3,WHITE);
             if(editor){final int index=i;hits.add(new Hit(x,y,w,h,()->{drag=index;offsetX=mx-x;offsetY=my-y;}));}
         }
     }
@@ -593,8 +1083,7 @@ public final class GameMenu {
             button(x+6+i*(w-12)/3,y+29,(w-15)/3,24,n+(on?" ✓":""),-1,on,()->toggle(n,def));}
         boolean round=hud.enabled("mapCircle",false);
         button(x+6,y+165,w/2-9,20,round?"Shape: Circle":"Shape: Square",-1,false,()->toggle("mapCircle",false));
-        boolean badge=hud.enabled("Drex badges",true);
-        button(x+w/2,y+165,w/2-6,20,badge?"Drex badges: ON":"Drex badges: OFF",-1,badge,()->toggle("Drex badges",true));
+        button(x+w/2,y+165,w/2-6,20,"Drex badges: ON",-1,true,null);
         int sz=hud.number("mapSize",58);
         button(x+6,y+141,27,20,"−",-1,false,sz>36?()->{hud.set("mapSize",Math.max(36,sz-10));hud.save();}:null);
         text("Minimap "+sz,x+76,y+147,WHITE);
@@ -724,6 +1213,7 @@ public final class GameMenu {
         if(action==0 && consumedCode==code){consumedCode=-1;return true;}
         Object active=a.current();
         boolean here=active!=null && active==screen;
+        if(active==null && cameraLoaded && DrexCamera.input(a,hud,code,action))return true;
         if(action==2)return consumedCode==code;
         if(action!=1)return false;
         if(searching && here && code!=hud.number("key",344)){
@@ -747,6 +1237,24 @@ public final class GameMenu {
                 if(!used){hud.set(bindTarget,code);hud.save();editorBinding(hud.number("key",344));}
             }
             binding=false;return true;
+        }
+        if(code==71 && ((active==null && a.get("mc","world",a.mc)!=null)||here && page==Page.EMOTES)){
+            if(here)closeEditor();
+            else {Object carrier=a.cls("pause").getConstructor(boolean.class).newInstance(true);a.screen(carrier);
+                screen=carrier;firstChild=null;fromWorld=true;closetStatus="";page(Page.EMOTES);}
+            consumedCode=code;return true;
+        }
+        if(a.mods && code==72 && (active==null || here && (page==Page.BASE || page==Page.MANAGER))){
+            if(here && page==Page.MANAGER)closeEditor();
+            else{
+                if(active==null){
+                    if(a.get("mc","world",a.mc)==null)return false;
+                    Object carrier=a.cls("pause").getConstructor(boolean.class).newInstance(true);
+                    a.screen(carrier);screen=carrier;firstChild=null;fromWorld=true;
+                }
+                openManager();
+            }
+            consumedCode=code;return true;
         }
         if(active==null || (here && (page==Page.MAP||page==Page.PLACES||page==Page.PLACE))){
             boolean map=code==hud.number("mapKey",77),places=code==hud.number("placesKey",88),add=code==hud.number("placeKey",66);
@@ -779,6 +1287,8 @@ public final class GameMenu {
             if(page==Page.ICONS)page(Page.PLACE);
             else if(page==Page.PLACE)page(placeBack);
             else if(page==Page.NAV)page(navBack);
+            else if(page==Page.CLOSET||page==Page.STORE)page(Page.BASE);
+            else if(page==Page.PRISM||page==Page.CAMERA||page==Page.STYLE)page(Page.MODULES);
             else if(page==Page.MODULES)page(Page.EDIT);
             else if(page==Page.NOTICE)page(back);
             else if(page==Page.ACCOUNT)page(Page.BASE);
@@ -791,14 +1301,21 @@ public final class GameMenu {
         consumedCode=code;return true;
     }
     private boolean pointer(Object mouse,int button,int action)throws Exception{
+        if(DrexCamera.detached() && a.current()==null)return true;
         if(screen==null || a.current()!=screen)return false;
         if(action==0){if(drag!=-1){drag=-1;hud.save();}return true;}
-        if(action!=1||button!=0)return true;
+        if(action!=1||(button!=0 && button!=1))return true;
         Object win=a.call(a.mc,"window");
+        if(a.modern){
+            Class<?> windowType=a.cls("win");
+            mx=(int)(double)a.method(mouse.getClass(),"scaledMouseX",windowType).invoke(mouse,win);
+            my=(int)(double)a.method(mouse.getClass(),"scaledMouseY",windowType).invoke(mouse,win);
+        }else{
         mx=(int)((double)a.call(mouse,"mouseX")*width/(int)a.call(win,"winW"));
         my=(int)((double)a.call(mouse,"mouseY")*height/(int)a.call(win,"winH"));
+        }
         for(int i=hits.size()-1;i>=0;i--){
-            Hit hit=hits.get(i);if(hit.at(mx,my)){focus=i;if(hit.action!=null)hit.action.run();break;}
+            Hit hit=hits.get(i);if(hit.at(mx,my)){focus=i;Action chosen=button==1?hit.secondary:hit.action;if(chosen!=null)chosen.run();break;}
         }
         return true;
     }

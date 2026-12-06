@@ -1,4 +1,5 @@
 package space.drexclient.cosmetics;
+import space.drexclient.wardrobe.*;
 
 import java.io.InputStream;
 import java.io.IOException;
@@ -40,16 +41,20 @@ public abstract class LocalPlayerTextures {
     @Inject(method="getSkinTextures",at=@At("RETURN"),cancellable=true)
     private void drexTextures(CallbackInfoReturnable<SkinTextures> result) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if ((Object)this != client.player || !client.isOnThread()) return;
-        if (!drexLoaded) {
+        if (!client.isOnThread()) return;
+        AbstractClientPlayerEntity entity=(AbstractClientPlayerEntity)(Object)this;
+        SharedWardrobe.Look look=SharedWardrobe.get(entity.getUuid());
+        if (entity==client.player && !drexLoaded) {
             drexSkin = drexLoad(client,"skin");
             drexCape = drexLoad(client,"cape");
             drexLoaded = true;
         }
-        if (drexSkin == null && drexCape == null) return;
+        Identifier skin=look.textures.getOrDefault("skin",drexSkin);
+        Identifier cape=look.textures.getOrDefault("cape",drexCape);
+        if (skin == null && cape == null) return;
         SkinTextures base = result.getReturnValue();
-        result.setReturnValue(new SkinTextures(drexSkin == null ? base.texture() : drexSkin,
-                base.textureUrl(),drexCape == null ? base.capeTexture() : drexCape,
+        result.setReturnValue(new SkinTextures(skin == null ? base.texture() : skin,
+                base.textureUrl(),cape == null ? base.capeTexture() : cape,
                 base.elytraTexture(),base.model(),base.secure()));
     }
 }

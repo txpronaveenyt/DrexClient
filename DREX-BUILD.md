@@ -1,4 +1,4 @@
-# DrexClient 1.24
+# DrexClient 2.0
 
 Android launcher forked from MojoLauncher, branch `v3_openjdk`, commit `147e849742697327787c998d6f7f3e0db6a38444`. The source archive includes the original launcher modules and the four native/Java submodule checkouts at their pinned revisions. Original notices and licenses are included.
 
@@ -7,7 +7,7 @@ Android launcher forked from MojoLauncher, branch `v3_openjdk`, commit `147e8497
 Use a JDK 21 installation with javac, Android SDK command-line tools, Git, unzip and internet access to Google's Maven repository, Maven Central, Fabric Maven, GitHub and JitPack. Point ANDROID_HOME at the installed SDK and include its cmdline-tools/latest/bin directory in PATH.
 
 ```bash
-unzip DrexClient-1.24-source.zip
+unzip DrexClient-2.0-GitHub-Source.zip -d DrexClient
 cd DrexClient
 sdkmanager --licenses
 sdkmanager "platforms;android-36" "build-tools;35.0.0" "ndk;29.0.14206865" "cmake;3.22.1"

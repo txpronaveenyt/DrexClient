@@ -257,7 +257,7 @@ public class ControlButton extends TextView implements ControlInterface {
                 if (!isDown) CallbackBridge.sendScroll(0, -1d);
                 break;
             case ControlData.SPECIALBTN_MENU:
-                mControlLayout.notifyAppMenu();
+                if(isDown)mControlLayout.notifyAppMenu();
                 break;
         }
     }

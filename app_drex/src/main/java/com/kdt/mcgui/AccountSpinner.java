@@ -272,7 +272,7 @@ public class AccountSpinner extends androidx.appcompat.widget.AppCompatTextView 
                 reload();
                 dialog.dismiss();
             });
-            name.setSingleLine();
+            AccountBadge.bind(name,account);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             name.setLayoutParams(new LinearLayout.LayoutParams(0,dp(48),1));
             icon(row,R.drawable.ic_px_edit,"Rename "+account.launcherName(),() -> editName(account));
@@ -296,7 +296,8 @@ public class AccountSpinner extends androidx.appcompat.widget.AppCompatTextView 
         action(body,getResources().getString(R.string.auth_select_local),R.drawable.drex_profile,true,() -> editName(null));
         action(body,getResources().getString(R.string.auth_select_microsoft),R.drawable.ic_auth_ms,false,
                 () -> provider(MicrosoftLoginFragment.class, MicrosoftLoginFragment.TAG));
-        action(body,"Ely.by · Coming soon",R.drawable.ic_auth_elyby,false,()->{}).setEnabled(false);
+        action(body,"Ely.by",R.drawable.ic_auth_elyby,false,
+                () -> provider(ElyByLoginFragment.class, ElyByLoginFragment.TAG));
     }
 
     private void provider(Class<? extends Fragment> screen, String tag) {

@@ -1,0 +1,1 @@
+{"required": true, "package": "space.drexclient.cosmetics", "compatibilityLevel": "JAVA_21", "refmap": "drex.refmap.json", "client": ["WardrobeRenderer", "SwingPose", "FistView"], "injectors": {"defaultRequire": 1}}

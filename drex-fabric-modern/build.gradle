@@ -1,0 +1,10 @@
+plugins { id 'fabric-loom' version '1.14.10' }
+version = '0.2.0-modern'
+group = 'space.drexclient'
+dependencies {
+    minecraft 'com.mojang:minecraft:1.21.11'
+    mappings 'net.fabricmc:yarn:1.21.11+build.6:v2'
+    modImplementation 'net.fabricmc:fabric-loader:0.18.4'
+}
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+loom { mixin { defaultRefmapName = 'drex.refmap.json' } }

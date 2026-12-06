@@ -17,7 +17,7 @@ final class TitlePanorama {
     private final long start = System.nanoTime();
     private final int[] frame = new int[WIDTH * HEIGHT];
     private Object texture, id;
-    private IntBuffer pixels;
+    private IntBuffer pixels; Object backingImage;
     private boolean simpleDraw, stripFailed;
     private Object strip;
     private long nextFrame;
@@ -91,10 +91,11 @@ final class TitlePanorama {
             if (!simpleDraw || stripFailed) project((now-start)*4e-11, (double)w/h);
             nextFrame=now+66000000L;
             if (!simpleDraw) try {
-                if (texture==null) {
+                if(backingImage!=null && game.field("image","pixels").getLong(backingImage)==0){texture=null;backingImage=null;pixels=null;}
+            if (texture==null) {
                     Object img=game.cls("image").getConstructor(int.class,int.class,boolean.class)
                             .newInstance(WIDTH,HEIGHT,true);
-                    texture=game.newTexture(img);
+                    backingImage=img;texture=game.newTexture(img);
                     id=game.registerTexture(texture,"title_panorama");
                     pixels=ProfileSkins.memory(game,img,WIDTH*HEIGHT*4).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer();
                 }

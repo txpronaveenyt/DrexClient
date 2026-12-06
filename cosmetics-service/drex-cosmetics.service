@@ -1,0 +1,19 @@
+[Unit]
+Description=DrexClient cosmetics API and wardrobe
+After=network-online.target
+[Service]
+User=drexcos
+Group=drexcos
+WorkingDirectory=/opt/drex-cosmetics
+EnvironmentFile=/etc/drex-cosmetics.env
+Environment=DREX_DATA=/var/lib/drex-cosmetics
+StateDirectory=drex-cosmetics
+ExecStart=/opt/drex-cosmetics/.venv/bin/gunicorn --bind 127.0.0.1:8789 --workers 2 --threads 4 --timeout 35 app:app
+Restart=on-failure
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+UMask=0077
+[Install]
+WantedBy=multi-user.target

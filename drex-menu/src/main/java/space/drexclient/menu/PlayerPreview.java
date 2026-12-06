@@ -13,7 +13,7 @@ final class PlayerPreview {
     private final long start=System.nanoTime();
     private long refresh;
     private Object texture,id;
-    private ByteBuffer buffer;
+    private ByteBuffer buffer; Object backingImage;
     private ProfileSkins.Look last;
     private double sin,cos;
     PlayerPreview(GameAccess game)throws Exception{a=game;skins=new ProfileSkins(game);}
@@ -29,9 +29,10 @@ final class PlayerPreview {
         }
         int width=Math.max(1,height*W/H),left=cx-width/2;
         if(!software)try {
+            if(backingImage!=null && a.field("image","pixels").getLong(backingImage)==0){texture=null;backingImage=null;buffer=null;}
             if(texture==null){
                 Object img=a.cls("image").getConstructor(int.class,int.class,boolean.class).newInstance(W,H,true);
-                texture=a.newTexture(img);id=a.registerTexture(texture,"player_preview");buffer=ProfileSkins.memory(a,img,W*H*4);
+                backingImage=img;texture=a.newTexture(img);id=a.registerTexture(texture,"player_preview");buffer=ProfileSkins.memory(a,img,W*H*4);
             }
             if(changed){
                 buffer.position(0);
