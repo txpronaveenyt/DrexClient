@@ -1,16 +1,44 @@
 <p align="center">
-  <img src="app_drex/src/main/ic_launcher-playstore.png" width="96" alt="DrexClient logo">
+  <img src="app_drex/src/main/ic_launcher-playstore.png" width="112" alt="DrexClient logo">
 </p>
 
 <h1 align="center">DrexClient</h1>
-<p align="center">Minecraft: Java Edition on Android</p>
+<p align="center"><strong>Minecraft: Java Edition on Android</strong></p>
+<p align="center">Developed by <strong>TxProNaveenYT (Naveen Khatri)</strong> · <strong>Drex Development™</strong></p>
 <p align="center">
+  <a href="https://github.com/txpronaveenyt/DrexClient/releases/latest"><strong>Download APK</strong></a> ·
   <a href="https://DrexClient.fun">Website</a> ·
   <a href="https://discord.gg/mX9GKVnJZA">Discord</a> ·
   <a href="README_RU.md">Русский</a>
 </p>
 
-DrexClient 1.24 is an Android launcher built on MojoLauncher and inspired by Fast Client. Pick a Minecraft instance from the launcher, play with touch controls, and keep your FPS and coordinates in view while you explore.
+<p align="center">
+  <img alt="Platform: Android" src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android">
+  <img alt="License: LGPL-3.0" src="https://img.shields.io/badge/License-LGPL--3.0-blue?style=flat-square">
+  <img alt="Minecraft Java Edition" src="https://img.shields.io/badge/Minecraft-Java%20Edition-red?style=flat-square">
+</p>
+
+## About DrexClient
+
+**DrexClient** is an independently maintained Android launcher for Minecraft: Java Edition, built on [MojoLauncher](https://github.com/MojoLauncher/MojoLauncher), which builds on [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher). Its client experience is inspired by Fast Client.
+
+Manage Minecraft instances, play with touch controls, customize your in-game HUD, and explore with maps and waypoints — all from your Android device.
+
+## Features
+
+- Separate Minecraft instances for vanilla and modded gameplay.
+- Fabric and Forge support, with Modrinth and CurseForge modpack imports.
+- Customizable HUD with FPS, coordinates, direction and ping.
+- World map, minimap, saved places and in-game waypoints.
+- Adjustable GUI scaling and touch controls.
+- Animated DrexClient loading screen.
+- Dedicated Cosmetics and Mods menu entries.
+
+## Download
+
+Get the latest available APK from [GitHub Releases](https://github.com/txpronaveenyt/DrexClient/releases/latest). For support and project updates, join the [official DrexClient Discord](https://discord.gg/mX9GKVnJZA).
+
+Minecraft: Java Edition is a separate product; DrexClient does not grant a Minecraft game license.
 
 <!-- drex-gallery-start -->
 ## Inside DrexClient
@@ -46,26 +74,24 @@ Save the entrance to a cave, your base, or a village you want to visit again. In
 Once you're back in the world, the marker shows the saved place's **name and distance** over the terrain. In this shot, **test way1** is **36 m** away across the ice. You can follow it while keeping the minimap and touch controls in view.
 <!-- drex-gallery-end -->
 
-## Playing with DrexClient
+## Build from source
 
-- **Instances** keep your Minecraft setups separate, so you can switch between vanilla and modded games.
-- **Mod support** includes Fabric and Forge, plus modpack imports from Modrinth and CurseForge.
-- **In-game HUD** shows FPS and coordinates while you play. GUI scaling lets you adjust how much space the interface takes up on your screen.
-- **Loading screen** features the animated DrexClient logo as the game starts.
+Clone the repository and initialize its submodules:
 
-## Build from source 
-* Build the launcher (it will automatically download all required components)
-```
+```bash
+git clone --recursive https://github.com/txpronaveenyt/DrexClient.git
+cd DrexClient
 ./gradlew :app_drex:assembleDebug
 ```
-If you are building on Windows:
-* Replace `./gradlew` with `.\gradlew.bat`
-* Make sure `drexexec`, `sdl`, `glfw` are symlinked into `app_drex/src/main/jni/`
+
+The Gradle build downloads required components as configured by the project. See [DREX-BUILD.md](DREX-BUILD.md) for additional build guidance.
+
+On Windows, use `.\gradlew.bat :app_drex:assembleDebug` and ensure `drexexec`, `sdl` and `glfw` are symlinked into `app_drex/src/main/jni/`.
 
 <details>
 <summary>Roadmap and known issues</summary>
 
-### Current roadmap
+### Inherited roadmap (upstream baseline)
 - [x] Instance system in favor of profiles
 - [x] Out-of-the box 1.21.5 support
 - [x] mrpack/CurseForge zip import
@@ -80,26 +106,45 @@ If you are building on Windows:
 ### Known issues
 - Some physical mice may have very slow mouse speed
 - On Holy GL4ES, large texture atlases may be distorted (resulting in stretched/blocky textures in modpacks)
-- Probably more, that's why we have a bug tracker ;) 
+- Other issues may be reported through the project issue tracker. 
 
 </details>
 
-## License
-- MojoLauncher is licensed under [GNU LGPLv3](https://github.com/MojoLauncher/MojoLauncher/blob/v3_openjdk/LICENSE).
+## License and source availability
+
+The LGPL-covered portions of DrexClient, including modifications to the upstream LGPL-covered launcher code, are licensed under the **GNU Lesser General Public License, version 3 (LGPL-3.0)**. See the repository [LICENSE](LICENSE), the [LGPLv3 text](https://www.gnu.org/licenses/lgpl-3.0.html), and the incorporated [GPLv3 terms](https://www.gnu.org/licenses/gpl-3.0.html).
+
+Upstream copyright notices and applicable license terms must be preserved. Third-party components remain subject to their respective licenses, as listed below. DrexClient branding does not replace upstream authorship or copyright attribution.
+
+Corresponding source for distributed LGPL-covered binaries, including applicable modifications and build materials, must be made available in accordance with the license. Release-specific source and modification history should be maintained through repository commits and release tags.
 
 ## Contributing
-Contributions are welcome! We appreciate any type of contribution, not only code. For example, you can help the wiki shape up. You can help the [translation](https://mojolauncher.ru/translate/translator.html) too!
 
+Contributions, bug reports and suggestions are welcome. Submit code changes through pull requests, explaining the changes and providing steps to reproduce or test them. Please retain applicable copyright notices and identify significant modifications and their dates.
 
-Any code change to this repository should be submitted as a pull request. The description should explain what the code does and give steps to execute it.
+For upstream translation contributions, see the [MojoLauncher translation page](https://mojolauncher.ru/translate/translator.html).
 
 ## Credits
 
-DrexClient development — **Drex Development™** · **TxProNaveenYT (Naveen Khatri)**.
+### DrexClient development
 
-Upstream launcher — [MojoLauncher](https://github.com/MojoLauncher/MojoLauncher).
+**Drex Development™** — **TxProNaveenYT (Naveen Khatri)**
 
-## Third party components, licenses and sources (when applicable)
+DrexClient-specific development, customization and maintenance.
+
+### Upstream projects
+
+- [MojoLauncher](https://github.com/MojoLauncher/MojoLauncher) — upstream launcher and its developers and contributors.
+- [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher) — original launcher foundation and its developers and contributors.
+- Fast Client — inspiration for the client experience.
+
+Special thanks to the open-source developers and contributors whose work makes this project possible.
+
+## Disclaimer
+
+DrexClient is an independent project and is not officially affiliated with, endorsed by, or sponsored by MojoLauncher, PojavLauncher, Fast Client, Mojang Studios or Microsoft. Minecraft and other third-party names and trademarks belong to their respective owners.
+
+## Third-party components, licenses and sources (when applicable)
 - [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher): [GNU LGPLv3 License](https://github.com/PojavLauncherTeam/PojavLauncher/blob/v3_openjdk/LICENSE)
 - Android Support Libraries: [Apache License 2.0](https://android.googlesource.com/platform/prebuilts/maven_repo/android/+/master/NOTICE.txt).
 - [Holy GL4ES](https://github.com/artdeell/gl4es_extra_extra/): [MIT License](https://github.com/ptitSeb/gl4es/blob/master/LICENSE).
