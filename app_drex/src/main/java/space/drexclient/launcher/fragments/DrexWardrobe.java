@@ -12,6 +12,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.fragment.app.Fragment;
 import space.drexclient.launcher.R;
+import space.drexclient.launcher.DiscordPresence;
 import space.drexclient.launcher.instances.Instance;
 import space.drexclient.launcher.instances.Instances;
 import java.io.*;
@@ -47,6 +48,25 @@ public class DrexWardrobe extends Fragment {
         panel.setBackground(surface(0xff161c2a,0xff271b2d));
         boolean skin="skin".equals(type);
         TextView title=label("Drex Wardrobe",24);panel.addView(title);
+        Switch presence = new Switch(requireContext());
+        presence.setShowText(false);
+        presence.setSwitchMinWidth(dp(56));
+        presence.setSwitchPadding(dp(12));
+        presence.setTrackTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{0xffbf254e, 0xff56535e}));
+        presence.setText(DiscordPresence.enabled(requireContext()) ? "Discord Rich Presence · Enabled" : "Discord Rich Presence · Disabled");
+        presence.setTextColor(android.graphics.Color.WHITE);
+        presence.setPadding(dp(12), dp(6), dp(12), dp(6));
+        presence.setBackground(surface(0xdc33283d,0xd7243445));
+        presence.setEnabled(android.os.Build.VERSION.SDK_INT >= 24);
+        presence.setChecked(DiscordPresence.enabled(requireContext()));
+        panel.addView(presence, -1, dp(48));
+        presence.setOnCheckedChangeListener((v, enabled) -> {
+            presence.setText(enabled ? "Discord Rich Presence · Enabled" : "Discord Rich Presence · Disabled");
+            if (!DiscordPresence.setEnabled(requireActivity(), enabled)) {
+                v.setChecked(DiscordPresence.enabled(requireContext()));
+                Toast.makeText(requireContext(), "Could not save Discord setting", Toast.LENGTH_SHORT).show();
+            }
+        });
         if(folder==null){panel.addView(label("Choose a game profile first",14));return;}
         LinearLayout tabs=new LinearLayout(requireContext());panel.addView(tabs);
         for(String item:new String[]{"skin","cape","badge"}){

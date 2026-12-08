@@ -2,199 +2,128 @@ package space.drexclient.launcher;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Point;
 import android.net.Uri;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.View;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.Toast;
-
-import androidx.annotation.Nullable;
-
-import space.drexclient.launcher.input.LayoutBitmaps;
-import space.drexclient.launcher.utils.FileUtils;
-
 import org.apache.commons.io.IOUtils;
-import org.json.JSONException;
 import org.json.JSONObject;
+import java.io.*;
+import space.drexclient.launcher.input.LayoutBitmaps;
+import space.drexclient.launcher.input.LayoutConverter;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-
-/**
- * An activity dedicated to importing control files.
- */
-@SuppressWarnings("IOStreamConstructor")
 public class ImportControlActivity extends Activity {
+    private static final int PICK = 42;
+    private File staged;
+    private int generation;
+    private EditText name;
 
-    private Uri mUriData;
-    private boolean mHasIntentChanged = true;
-    private volatile boolean mIsFileVerified = false;
-
-    private EditText mEditText;
-
-    
-    @Override
-    protected void onCreate(@Nullable Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        if(Tools.checkStorageInteractive(this)) {
-            Tools.initStorageConstants(getApplicationContext());
-        }else {
-            // Return early, no initialization needed.
-            return;
-        }
-
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (!Tools.checkStorageInteractive(this)) return;
+        Tools.initStorageConstants(getApplicationContext());
         setContentView(R.layout.activity_import_control);
-        mEditText = findViewById(R.id.editText_import_control_file_name);
+        name = findViewById(R.id.editText_import_control_file_name);
+        findViewById(R.id.mineButton_import_control).setEnabled(false);
+        if (state == null || uriOf(getIntent()) != null) begin(getIntent());
     }
 
-    /**
-     * Override the previous loaded intent
-     * @param intent the intent used to replace the old one.
-     */
-    @Override
-    protected void onNewIntent(Intent intent) {
-        if(intent != null) setIntent(intent);
-        mHasIntentChanged = true;
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        begin(intent);
     }
 
-    /**
-     * Update all over again if the intent changed.
-     */
-    @Override
-    protected void onPostResume() {
-        super.onPostResume();
-        if(!Tools.checkStorageInteractive(this)) {
-            // Don't try to read the file as when this check fails, external storage paths
-            // are no longer valid (likely unmounted).
-            // checkStorageInteractive() will finish this activity for us.
+    private static Uri uriOf(Intent intent) {
+        Uri uri = intent.getData();
+        if (uri == null && Intent.ACTION_SEND.equals(intent.getAction())) {
+            Object stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (stream instanceof Uri) uri = (Uri)stream;
+        }
+        if (uri == null && intent.getClipData() != null && intent.getClipData().getItemCount() > 0)
+            uri = intent.getClipData().getItemAt(0).getUri();
+        return uri;
+    }
+
+    private void clearStage() {
+        generation++;
+        if (staged != null) staged.delete();
+        staged = null;
+    }
+
+    private void begin(Intent intent) {
+        clearStage();
+        findViewById(R.id.mineButton_import_control).setEnabled(false);
+        Uri uri = uriOf(intent);
+        if (uri == null) {
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK);
             return;
         }
-        if(!mHasIntentChanged) return;
-        mIsFileVerified = false;
-        getUriData();
-        if(mUriData == null) {
-            finishAndRemoveTask();
+        if (!"content".equals(uri.getScheme())) {
+            Toast.makeText(this, R.string.import_control_invalid_file, Toast.LENGTH_SHORT).show();
+            finish();
             return;
         }
-        mEditText.setText(trimFileName(Tools.getFileName(this, mUriData)));
-        mHasIntentChanged = false;
-
-        //Import and verify thread
-        //Kill the app if the file isn't valid.
-        new Thread(() -> {
-            importControlFile();
-
-            if(verify())mIsFileVerified = true;
-            else runOnUiThread(() -> {
-                Toast.makeText(
-                        ImportControlActivity.this,
-                        getText(R.string.import_control_invalid_file),
-                        Toast.LENGTH_SHORT).show();
-                finishAndRemoveTask();
-            });
-        }).start();
-
-        //Auto show the keyboard
-        Tools.MAIN_HANDLER.postDelayed(() -> {
-            InputMethodManager imm = (InputMethodManager) getApplicationContext().getSystemService(INPUT_METHOD_SERVICE);
-            imm.toggleSoftInput(InputMethodManager.SHOW_IMPLICIT, 0);
-            mEditText.setSelection(mEditText.getText().length());
-        }, 100);
+        String filename = Tools.getFileName(this, uri);
+        name.setText(filename == null ? "" : filename.replaceFirst("(?i)\\.(json|zip|layout)$", "")
+                .replace("/", "").replace("\\", "").trim());
+        int request = generation;
+        Point size = new Point();
+        getWindowManager().getDefaultDisplay().getSize(size);
+        DrexApplication.sExecutorService.execute(() -> {
+            File tmp = null;
+            try {
+                File dir = new File(Tools.CTRLMAP_PATH);
+                if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Cannot open control folder");
+                tmp = File.createTempFile("import-", ".tmp", dir);
+                try (InputStream in = getContentResolver().openInputStream(uri);
+                     OutputStream out = new FileOutputStream(tmp)) {
+                    if (in == null) throw new IOException("Cannot read layout");
+                    IOUtils.copy(in, out);
+                }
+                LayoutBitmaps.ControlsContainer layout = LayoutBitmaps.load(tmp);
+                JSONObject json = new JSONObject(layout.mControlsJson);
+                if (!json.has("mControlDataList") && !json.has("mJoystickDataList") && !json.has("mDrawerDataList"))
+                    throw new IOException("Missing control lists");
+                if (LayoutConverter.internalLoad(size, layout.mControlsJson) == null)
+                    throw new IOException("Unsupported layout");
+                File ready = tmp;
+                runOnUiThread(() -> {
+                    if (request != generation || isFinishing()) { ready.delete(); return; }
+                    staged = ready;
+                    findViewById(R.id.mineButton_import_control).setEnabled(true);
+                });
+            } catch (Exception e) {
+                if (tmp != null) tmp.delete();
+                runOnUiThread(() -> { if (request == generation && !isFinishing()) Tools.showError(this, e); });
+            }
+        });
     }
 
-    /**
-     * Start the import.
-     * @param view the view which called the function
-     */
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK) return;
+        if (result != RESULT_OK || data == null || data.getData() == null) { finish(); return; }
+        setIntent(data);
+        begin(data);
+    }
+
     public void startImport(View view) {
-        String fileName = trimFileName(mEditText.getText().toString());
-        //Step 1 check for suffixes.
-        if(!isFileNameValid(fileName)){
-            Toast.makeText(this, getText(R.string.import_control_invalid_name), Toast.LENGTH_SHORT).show();
-            return;
+        if (staged == null) return;
+        String value = name.getText().toString().trim();
+        if (value.isEmpty() || value.contains("/") || value.contains("\\")) {
+            Toast.makeText(this, R.string.import_control_invalid_name, Toast.LENGTH_SHORT).show(); return;
         }
-        if(!mIsFileVerified){
-            Toast.makeText(this, getText(R.string.import_control_verifying_file), Toast.LENGTH_LONG).show();
-            return;
-        }
-
-        new File(Tools.CTRLMAP_PATH + "/TMP_IMPORT_FILE.json").renameTo(new File(Tools.CTRLMAP_PATH + "/" + fileName + ".json"));
-        Toast.makeText(getApplicationContext(), getText(R.string.import_control_done), Toast.LENGTH_SHORT).show();
-        finishAndRemoveTask();
+        File dest = new File(Tools.CTRLMAP_PATH, value + ".json");
+        if (dest.exists()) { Toast.makeText(this, R.string.import_control_invalid_name, Toast.LENGTH_SHORT).show(); return; }
+        if (!staged.renameTo(dest)) { Tools.showError(this, new IOException("Could not save control layout")); return; }
+        staged = null;
+        Toast.makeText(this, R.string.import_control_done, Toast.LENGTH_SHORT).show();
+        finish();
     }
 
-    /**
-     * Copy a the file from the Intent data with a provided name into the controlmap folder.
-     */
-    private void importControlFile(){
-        InputStream is;
-        try {
-            is = getContentResolver().openInputStream(mUriData);
-            OutputStream os = new FileOutputStream(Tools.CTRLMAP_PATH + "/" + "TMP_IMPORT_FILE" + ".json");
-            IOUtils.copy(is, os);
-
-            os.close();
-            is.close();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-    }
-
-    /**
-     * Tell if the clean version of the filename is valid.
-     * @param fileName the string to test
-     * @return whether the filename is valid
-     */
-    private static boolean isFileNameValid(String fileName){
-        fileName = trimFileName(fileName);
-
-        if(fileName.isEmpty()) return false;
-        return !FileUtils.exists(Tools.CTRLMAP_PATH + "/" + fileName + ".json");
-    }
-
-    /**
-     * Remove or undesirable chars from the string
-     * @param fileName The string to trim
-     * @return The trimmed string
-     */
-    private static String trimFileName(String fileName){
-        return fileName
-                .replace(".json", "")
-                .replaceAll("%..", "/")
-                .replace("/", "")
-                .replace("\\", "")
-                .trim();
-    }
-
-    /**
-     * Tries to get an Uri from the various sources
-     */
-    private void getUriData(){
-        mUriData = getIntent().getData();
-        if(mUriData != null) return;
-        try {
-            mUriData = getIntent().getClipData().getItemAt(0).getUri();
-        }catch (Exception ignored){}
-    }
-
-    /**
-     * Verify if the control file is valid
-     * @return Whether the control file is valid
-     */
-    private static boolean verify() {
-        try {
-            LayoutBitmaps.ControlsContainer layout = LayoutBitmaps.load(new File(Tools.CTRLMAP_PATH,"TMP_IMPORT_FILE.json"));
-            JSONObject layoutJobj = new JSONObject(layout.mControlsJson);
-            return layoutJobj.has("version") && layoutJobj.has("mControlDataList");
-        }catch (IOException | JSONException e) {
-            Log.w("ImportControlActivity", "Failed to validate layout", e);
-            return false;
-        }
-    }
-
+    @Override protected void onDestroy() { clearStage(); super.onDestroy(); }
 }

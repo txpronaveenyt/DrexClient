@@ -375,6 +375,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     protected void onDestroy() {
         MCOptionUtils.removeMCOptionListener(guiScaleListener);
         if (portableHud != null) portableHud.setInGame(false);
+        space.drexclient.launcher.DiscordPresence.leave(this);
         super.onDestroy();
         if(accountBroker!=null)try{accountBroker.close();}catch(java.io.IOException ignored){}
         ContextExecutor.clearActivity();

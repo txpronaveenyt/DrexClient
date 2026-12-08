@@ -859,10 +859,28 @@ public final class GameMenu {
     }
     private String prismStatus="";
     private String prismRenderer;
+    private boolean prismDetails;
+    private void shaderChoice(int x,int y,int w,String name,String key,int defaultValue,String[] labels)throws Exception{
+        int i=Math.floorMod(hud.number("fusion."+key,defaultValue),labels.length);
+        button(x,y,w,16,name+"  "+labels[i],-1,false,()->{
+            hud.set("fusion."+key,(i+1)%labels.length);hud.save();prismStatus="Tap Apply";
+        });
+    }
     private void prism()throws Exception{
         int w=Math.min(300,width-12),h=Math.min(164,height-8),x=(width-w)/2,y=(height-h)/2;
         glass(x,y,w,h,225);text("DrexShaders",width/2,y+7,WHITE);
         int half=(w-18)/2;
+        if(prismDetails){
+            String[] levels={"Off","Soft","Normal","Strong"};
+            shaderChoice(x+7,y+23,half,"Moon","MOON",2,levels);
+            shaderChoice(x+11+half,y+23,half,"Water","WATER",2,levels);
+            shaderChoice(x+7,y+42,half,"End","END",2,levels);
+            shaderChoice(x+11+half,y+42,half,"Nether","NETHER",2,levels);
+            shaderChoice(x+7,y+61,half,"Clouds","clouds",0,new String[]{"Preset","Vanilla","Static","Dynamic"});
+            shaderChoice(x+11+half,y+61,half,"Reflections","reflections",0,new String[]{"Preset","Off","Fast","Traced"});
+            shaderChoice(x+7,y+80,half,"Bloom","bloom",0,new String[]{"Preset","Off","On"});
+            button(x+11+half,y+80,half,16,"Presets",-1,false,()->{prismDetails=false;});
+        }else{
         button(x+7,y+24,w-14,17, "DrexShaders   "+(hud.enabled("prism.enabled",false)?"On":"Off"),-1,hud.enabled("prism.enabled",false),()->{toggle("prism.enabled",false);prismStatus="Tap Apply to render changes";});
         boolean low=hud.enabled("fusion.low",false);
         button(x+7,y+46,half,18,"Lowest Mobile",-1,low,()->{hud.set("fusion.low",true);hud.save();prismStatus="Tap Apply";});
@@ -870,8 +888,10 @@ public final class GameMenu {
         String raysKey="fusion.rays."+(low?"Lowest_Mobile":"Ultra_Mobile");
         boolean rays=hud.enabled(raysKey,!low);
         button(x+7,y+71,w-14,18,"Sun shafts   "+(rays?(low?"Depth-based":"Volumetric"):"Off"),-1,rays,()->{toggle(raysKey,!low);prismStatus="Tap Apply";});
-        text(prismRenderer+"  /  Built-in",width/2,y+95,GRAY);
-        text(fit(prismStatus,w-14),width/2,y+110,WHITE);
+        button(x+7,y+93,w-14,17,"Lighting and effects",-1,false,()->{prismDetails=true;});
+
+        }
+        text(fit(prismStatus,w-14),width/2,y+h-38,WHITE);
         button(x+7,y+h-24,half,17,"Back",-1,false,()->page(Page.MODULES));
         button(x+11+half,y+h-24,half,17,"Apply",-1,true,()->{
             try{prismStatus=PrismShaders.apply(a.loader,a.directory,hud);}

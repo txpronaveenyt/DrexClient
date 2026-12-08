@@ -231,12 +231,14 @@ public class LauncherActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        DiscordPresence.home(this);
         ContextExecutor.setActivity(this);
         InstanceInstaller.postInstallCheck(this);
     }
 
     @Override
     protected void onPause() {
+        DiscordPresence.leave(this);
         super.onPause();
         ContextExecutor.clearActivity();
     }

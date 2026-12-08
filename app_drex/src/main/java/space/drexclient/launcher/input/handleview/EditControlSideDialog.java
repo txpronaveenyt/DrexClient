@@ -439,12 +439,14 @@ public class EditControlSideDialog extends SideDialogView {
             if (internalChanges) return;
             if(mCurrentlyEditedButton.getProperties() instanceof ControlJoystickData){
                 ((ControlJoystickData) mCurrentlyEditedButton.getProperties()).forwardLock = isChecked;
+                mCurrentlyEditedButton.setProperties(mCurrentlyEditedButton.getProperties(), false);
             }
         });
         mAbsoluteTrackingSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (internalChanges) return;
             if(mCurrentlyEditedButton.getProperties() instanceof ControlJoystickData){
                 ((ControlJoystickData) mCurrentlyEditedButton.getProperties()).absolute = isChecked;
+                mCurrentlyEditedButton.setProperties(mCurrentlyEditedButton.getProperties(), false);
             }
         });
 

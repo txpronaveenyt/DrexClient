@@ -8,7 +8,6 @@ import androidx.annotation.NonNull;
 import org.apache.commons.io.IOUtils;
 
 import java.io.BufferedInputStream;
-import java.io.EOFException;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -76,18 +75,9 @@ public class LayoutBitmaps {
 
     private static ControlsContainer load(FileInputStream fileInputStream, long fileSize) throws IOException{
         try(BufferedInputStream bufferedIn = new BufferedInputStream(fileInputStream)) {
-            boolean isZip;
-            bufferedIn.mark(4096);
-            try {
-                ZipInputStream zipIn = new ZipInputStream(bufferedIn);
-                isZip = zipIn.getNextEntry() != null;
-            } catch (ZipException | EOFException e) {
-                isZip = false;
-            } catch (IOException e) {
-                throw e;
-            } catch (Exception e) {
-                isZip = false;
-            }
+            bufferedIn.mark(4);
+            boolean isZip = bufferedIn.read() == 'P' && bufferedIn.read() == 'K'
+                    && bufferedIn.read() == 3 && bufferedIn.read() == 4;
             bufferedIn.reset();
             if(isZip) {
                 try(ZipInputStream zipIn = new ZipInputStream(bufferedIn)) {

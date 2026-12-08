@@ -73,3 +73,10 @@ add_library(awt_xawt SHARED
         awt_xawt/xawt_fake.c
 )
 target_link_libraries(awt_xawt PRIVATE awt_headless)
+find_package(discord_partner_sdk REQUIRED CONFIG)
+add_library(drex_presence SHARED discord_presence.cpp)
+target_compile_features(drex_presence PRIVATE cxx_std_17)
+target_link_libraries(drex_presence PRIVATE discord_partner_sdk::discord_partner_sdk log)
+set_target_properties(drex_presence PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
+target_compile_options(drex_presence PRIVATE -ffunction-sections -fdata-sections)
+target_link_options(drex_presence PRIVATE -Wl,--gc-sections)

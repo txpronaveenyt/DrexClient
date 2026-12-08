@@ -72,9 +72,10 @@ public final class MenuAgent implements Opcodes {
     private static MethodVisitor loadingFrame(MethodVisitor target, boolean[] changed, Handle fill, String graphicsType) {
         return new MethodVisitor(ASM9, target) {
             int centerFactors;
-            int width = -1, height = -1, opacity = -1;
+            int opacity = -1;
+            String widthGetter, heightGetter;
 
-            boolean haveWidth, haveHeight, haveOpacity, haveGraphics = true;
+            boolean haveOpacity, haveGraphics = true;
 
             // Expanded frames omit the second slot of long and double locals.
             private Object localAt(Object[] locals, int count, int slot) {
@@ -86,8 +87,6 @@ public final class MenuAgent implements Opcodes {
             }
 
             @Override public void visitFrame(int type, int count, Object[] locals, int stackCount, Object[] stack) {
-                haveWidth = INTEGER.equals(localAt(locals, count, width));
-                haveHeight = INTEGER.equals(localAt(locals, count, height));
                 haveOpacity = FLOAT.equals(localAt(locals, count, opacity));
                 haveGraphics = graphicsType.equals(localAt(locals, count, 1));
                 super.visitFrame(type, count, locals, stackCount, stack);
@@ -100,15 +99,9 @@ public final class MenuAgent implements Opcodes {
             }
 
             @Override public void visitVarInsn(int op, int index) {
-                if (op == ISTORE) {
-                    if (width < 0) width = index;
-                    else if (height < 0) height = index;
-                }
                 if (op == FSTORE) opacity = index;
                 if (op >= ISTORE && op <= ASTORE) {
                     int end = index + ((op == LSTORE || op == DSTORE) ? 2 : 1);
-                    if (width >= index && width < end) haveWidth = op == ISTORE;
-                    if (height >= index && height < end) haveHeight = op == ISTORE;
                     if (opacity >= index && opacity < end) haveOpacity = op == FSTORE;
                     if (index <= 1 && 1 < end) haveGraphics = false;
                 }
@@ -117,11 +110,13 @@ public final class MenuAgent implements Opcodes {
 
             @Override public void visitLdcInsn(Object value) {
                 if (Double.valueOf(0.5).equals(value) && centerFactors == 0 &&
-                        fill != null && haveGraphics && haveWidth && haveHeight && haveOpacity) {
+                        fill != null && haveGraphics && heightGetter != null && haveOpacity) {
                     super.visitLdcInsn(fill);
                     super.visitVarInsn(ALOAD, 1);
-                    super.visitVarInsn(ILOAD, width);
-                    super.visitVarInsn(ILOAD, height);
+                    super.visitVarInsn(ALOAD, 1);
+                    super.visitMethodInsn(INVOKEVIRTUAL, graphicsType, widthGetter, "()I", false);
+                    super.visitVarInsn(ALOAD, 1);
+                    super.visitMethodInsn(INVOKEVIRTUAL, graphicsType, heightGetter, "()I", false);
                     super.visitVarInsn(FLOAD, opacity);
                     super.visitMethodInsn(INVOKESTATIC, "space/drexclient/menu/LoadingScenery", "draw",
                             "(Ljava/lang/invoke/MethodHandle;Ljava/lang/Object;IIF)V", false);
@@ -139,6 +134,10 @@ public final class MenuAgent implements Opcodes {
             }
 
             @Override public void visitMethodInsn(int op, String owner, String name, String desc, boolean itf) {
+                if (centerFactors == 0 && op == INVOKEVIRTUAL && graphicsType.equals(owner) && "()I".equals(desc)) {
+                    if (widthGetter == null) widthGetter = name;
+                    else if (heightGetter == null && !widthGetter.equals(name)) heightGetter = name;
+                }
                 super.visitMethodInsn(op, owner, name, desc, itf);
                 if (owner.equals("java/util/function/IntSupplier") && name.equals("getAsInt") && desc.equals("()I")) {
                     super.visitMethodInsn(INVOKESTATIC, LOGO, "background", "(I)I", false);

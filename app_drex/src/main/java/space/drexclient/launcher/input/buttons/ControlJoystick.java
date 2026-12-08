@@ -1,25 +1,16 @@
 package space.drexclient.launcher.input.buttons;
 
-import static space.drexclient.launcher.input.gamepad.GamepadJoystick.DIRECTION_EAST;
-import static space.drexclient.launcher.input.gamepad.GamepadJoystick.DIRECTION_NONE;
-import static space.drexclient.launcher.input.gamepad.GamepadJoystick.DIRECTION_NORTH;
-import static space.drexclient.launcher.input.gamepad.GamepadJoystick.DIRECTION_NORTH_EAST;
-import static space.drexclient.launcher.input.gamepad.GamepadJoystick.DIRECTION_NORTH_WEST;
-import static space.drexclient.launcher.input.gamepad.GamepadJoystick.DIRECTION_SOUTH;
-import static space.drexclient.launcher.input.gamepad.GamepadJoystick.DIRECTION_SOUTH_EAST;
-import static space.drexclient.launcher.input.gamepad.GamepadJoystick.DIRECTION_SOUTH_WEST;
-import static space.drexclient.launcher.input.gamepad.GamepadJoystick.DIRECTION_WEST;
 import static space.drexclient.launcher.game.platform.Platform.PLATFORM;
 
 import android.annotation.SuppressLint;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.MotionEvent;
 
 import space.drexclient.launcher.Tools;
 import space.drexclient.launcher.input.ControlData;
 import space.drexclient.launcher.input.ControlJoystickData;
 import space.drexclient.launcher.input.ControlLayout;
-import space.drexclient.launcher.input.gamepad.GamepadJoystick;
 import space.drexclient.launcher.input.handleview.EditControlSideDialog;
 
 import space.drexclient.launcher.CallbackBridge;
@@ -28,26 +19,60 @@ import io.github.controlwear.virtual.joystick.android.JoystickView;
 
 @SuppressLint("ViewConstructor")
 public class ControlJoystick extends JoystickView implements ControlInterface {
-    public final static int DIRECTION_FORWARD_LOCK = 8;
-    // Directions keycode
-    private final int[] mDirectionForwardLock = new int[]{KeyEvent.KEYCODE_CTRL_LEFT};
-    private final int[] mDirectionForward = new int[]{KeyEvent.KEYCODE_W};
-    private final int[] mDirectionRight = new int[]{KeyEvent.KEYCODE_D};
-    private final int[] mDirectionBackward = new int[]{KeyEvent.KEYCODE_S};
-    private final int[] mDirectionLeft = new int[]{KeyEvent.KEYCODE_A};
+    private static final int[] KEYS = {KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_S,
+            KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_CTRL_LEFT};
+    private static final int[] DIRECTIONS = {2, 3, 1, 9, 8, 12, 4, 6};
     private ControlJoystickData mControlData;
-    private int mLastDirectionInt = GamepadJoystick.DIRECTION_NONE;
-    private int mCurrentDirectionInt = GamepadJoystick.DIRECTION_NONE;
+    private int movement, held;
+    private boolean locked, accepting, touching;
     public ControlJoystick(ControlLayout parent, ControlJoystickData data) {
         super(parent.getContext());
         init(data, parent);
     }
 
-    private static void sendInput(int[] keys, boolean isDown) {
-        for (int key : keys) {
-            int modifiers = CallbackBridge.getCurrentMods();
-            PLATFORM.sendKeyEvent(key, isDown, modifiers);
+    private void updateKeys() {
+        int next = movement | (locked ? 17 : 0);
+        for (int i = 0; i < KEYS.length; i++) {
+            int bit = 1 << i;
+            if (((held ^ next) & bit) != 0)
+                PLATFORM.sendKeyEvent(KEYS[i], (next & bit) != 0, CallbackBridge.getCurrentMods());
         }
+        held = next;
+    }
+
+    void releaseInput() {
+        accepting = touching = false;
+        locked = false;
+        movement = 0;
+        updateKeys();
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) accepting = touching = true;
+        boolean handled = super.onTouchEvent(event);
+        if (action == MotionEvent.ACTION_CANCEL) releaseInput();
+        else if (action == MotionEvent.ACTION_UP) {
+            touching = false;
+            movement = 0;
+            updateKeys();
+        }
+        return handled;
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        releaseInput();
+        super.onDetachedFromWindow();
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused) releaseInput();
+    }
+
+    @Override protected void onVisibilityChanged(View view, int visibility) {
+        super.onVisibilityChanged(view, visibility);
+        if (visibility != VISIBLE) releaseInput();
     }
 
     private void init(ControlJoystickData data, ControlLayout layout) {
@@ -62,18 +87,16 @@ public class ControlJoystick extends JoystickView implements ControlInterface {
         setOnMoveListener(new OnMoveListener() {
             @Override
             public void onMove(int angle, int strength) {
-                mLastDirectionInt = mCurrentDirectionInt;
-                mCurrentDirectionInt = getDirectionInt(angle, strength);
-
-                if (mLastDirectionInt != mCurrentDirectionInt) {
-                    sendDirectionalKeycode(mLastDirectionInt, false);
-                    sendDirectionalKeycode(mCurrentDirectionInt, true);
-                }
+                if (!accepting) return;
+                movement = !touching || strength == 0 ? 0 : DIRECTIONS[(int)((angle + 22.5) / 45) % 8];
+                updateKeys();
             }
 
             @Override
             public void onForwardLock(boolean isLocked) {
-                sendInput(mDirectionForwardLock, isLocked);
+                if (!accepting) return;
+                locked = isLocked && mControlData.forwardLock;
+                updateKeys();
             }
         });
     }
@@ -93,10 +116,9 @@ public class ControlJoystick extends JoystickView implements ControlInterface {
         mControlData = (ControlJoystickData) properties;
         mControlData.isHideable = true;
         ControlInterface.super.setProperties(properties, changePos);
-        postDelayed(() -> {
-            setForwardLockDistance(mControlData.forwardLock ? (int) Tools.dpToPx(60) : 0);
-            setFixedCenter(mControlData.absolute);
-        }, 10);
+        if (!mControlData.forwardLock && locked) releaseInput();
+        setForwardLockDistance(mControlData.forwardLock ? (int) Tools.dpToPx(60) : 0);
+        setFixedCenter(mControlData.absolute);
     }
 
     @Override
@@ -128,47 +150,6 @@ public class ControlJoystick extends JoystickView implements ControlInterface {
     @Override
     public void loadEditValues(EditControlSideDialog editControlPopup) {
         editControlPopup.loadJoystickValues(mControlData);
-    }
-
-    private int getDirectionInt(int angle, int intensity) {
-        if (intensity == 0) return DIRECTION_NONE;
-        return (int) (((angle + 22.5) / 45) % 8);
-    }
-
-    private void sendDirectionalKeycode(int direction, boolean isDown) {
-        switch (direction) {
-            case DIRECTION_NORTH:
-                sendInput(mDirectionForward, isDown);
-                break;
-            case DIRECTION_NORTH_EAST:
-                sendInput(mDirectionForward, isDown);
-                sendInput(mDirectionRight, isDown);
-                break;
-            case DIRECTION_EAST:
-                sendInput(mDirectionRight, isDown);
-                break;
-            case DIRECTION_SOUTH_EAST:
-                sendInput(mDirectionRight, isDown);
-                sendInput(mDirectionBackward, isDown);
-                break;
-            case DIRECTION_SOUTH:
-                sendInput(mDirectionBackward, isDown);
-                break;
-            case DIRECTION_SOUTH_WEST:
-                sendInput(mDirectionBackward, isDown);
-                sendInput(mDirectionLeft, isDown);
-                break;
-            case DIRECTION_WEST:
-                sendInput(mDirectionLeft, isDown);
-                break;
-            case DIRECTION_NORTH_WEST:
-                sendInput(mDirectionForward, isDown);
-                sendInput(mDirectionLeft, isDown);
-                break;
-            case DIRECTION_FORWARD_LOCK:
-                sendInput(mDirectionForwardLock, isDown);
-                break;
-        }
     }
 
 }

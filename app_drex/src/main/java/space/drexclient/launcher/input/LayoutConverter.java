@@ -183,8 +183,8 @@ public class LayoutConverter {
                     KeyEvent.KEYCODE_UNKNOWN, KeyEvent.KEYCODE_UNKNOWN,
                     KeyEvent.KEYCODE_UNKNOWN, KeyEvent.KEYCODE_UNKNOWN
             };
-            n_button.dynamicX = button.getString("dynamicX");
-            n_button.dynamicY = button.getString("dynamicY");
+            n_button.dynamicX = button.optString("dynamicX", "");
+            n_button.dynamicY = button.optString("dynamicY", "");
             if (!Tools.isValidString(n_button.dynamicX) && button.has("x")) {
                 double buttonC = button.getDouble("x");
                 double ratio = buttonC / size.x;

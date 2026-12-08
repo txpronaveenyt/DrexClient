@@ -556,7 +556,9 @@ public class ControlLayout extends FrameLayout {
 	public void openLoadDialog() {
 		AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
 		builder.setTitle(R.string.global_load);
-		builder.setPositiveButton(android.R.string.cancel, null);
+		builder.setNeutralButton(R.string.import_control_label, (d, which) ->
+                getContext().startActivity(new android.content.Intent(getContext(), space.drexclient.launcher.ImportControlActivity.class)));
+        builder.setPositiveButton(android.R.string.cancel, null);
 
 		final AlertDialog dialog = builder.create();
 		FileListView flv = new FileListView(dialog, "json");

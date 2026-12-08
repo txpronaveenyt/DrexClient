@@ -70,6 +70,14 @@ final class PrismShaders {
                         else result.setProperty(item.substring(0,split),item.substring(split+1));}
                 }
                 result.setProperty("VOL_LIGHT",hud.enabled("fusion.rays."+id,!low)?(low?"1":"2"):"0");
+                String[] dimensions={"MOON","WATER","END","NETHER"};
+                for(String dimension:dimensions){
+                    int level=Math.floorMod(hud.number("fusion."+dimension,2),4);
+                    result.setProperty("DREX_"+dimension+"_RAYS",Integer.toString(level));
+                }
+                if(hud.number("fusion.clouds",0)>0)result.setProperty("V_CLOUDS",Integer.toString(hud.number("fusion.clouds",0)-1));
+                if(hud.number("fusion.reflections",0)>0)result.setProperty("REFLECTION_SLIDER",Integer.toString(hud.number("fusion.reflections",0)-1));
+                if(hud.number("fusion.bloom",0)>0)result.setProperty("BLOOM",Boolean.toString(hud.number("fusion.bloom",0)==2));
                 return result;
             }
         }

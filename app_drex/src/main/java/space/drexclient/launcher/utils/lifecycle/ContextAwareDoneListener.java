@@ -28,6 +28,7 @@ public class ContextAwareDoneListener implements MoJsonExtras.DoneListener, Cont
 
     private Intent createGameStartIntent(Context context) {
         Intent mainIntent = new Intent(context, GameActivity.class);
+        space.drexclient.launcher.DiscordPresence.carrySession(mainIntent);
         mainIntent.putExtra(INTENT_LAUNCH_VERSION, mNormalizedVersionid);
         mainIntent.putExtra(INTENT_LAUNCH_CLASSPATH, classpath);
         mainIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);

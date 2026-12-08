@@ -354,7 +354,19 @@ public class GameRunner {
 
         try {
             JavaRunner.nativeSetupExit(activity);
-            JavaRunner.startJvm(runtime, javaArgList, launchClassPath, mainClass, launchArgs);
+            String presenceVersion = versionId;
+            try {
+                JVersionList.Version profile = Tools.getVersionInfo(versionId, true);
+                if (profile.inheritsFrom != null && !profile.inheritsFrom.isEmpty()) presenceVersion = profile.inheritsFrom;
+            } catch (RuntimeException e) {
+                Log.w("DrexPresence", "Using selected profile version", e);
+            }
+            space.drexclient.launcher.DiscordPresence.game(activity, presenceVersion);
+            try {
+                JavaRunner.startJvm(runtime, javaArgList, launchClassPath, mainClass, launchArgs);
+            } finally {
+                space.drexclient.launcher.DiscordPresence.leave(activity);
+            }
         }catch (VMLoadException e) {
             LifecycleAwareAlertDialog.DialogCreator dialogCreator = (dialog, builder) ->
                 builder.setMessage(e.toString(activity)).setPositiveButton(android.R.string.ok, (d, w)->{});
