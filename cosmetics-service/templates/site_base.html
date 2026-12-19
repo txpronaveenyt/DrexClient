@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b090d">
+    <meta name="description" content="DrexClient for Android. Manage your game profiles, explore mods, and make the experience yours.">
+    <title>{% block title %}DrexClient for Android{% endblock %}</title>
+    <link rel="icon" href="{{ url_for('static', filename='mark.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='web.css') }}">
+    <script src="{{ url_for('static', filename='web.js') }}" defer></script>
+</head>
+<body class="site">
+{% block loader %}{% endblock %}
+<header class="site-header">
+    <div class="site-frame site-nav">
+        <a class="brand" href="/"><img src="/static/mark.png" alt="" width="36" height="36"><strong>DREX<span>CLIENT</span></strong></a>
+        <nav aria-label="Main navigation">
+            <a href="/#features" class="nav-feature">Features</a>
+            <a href="/about">About</a>
+            <a href="{{ github }}/releases">Releases</a>
+        </nav>
+        <a class="button quiet nav-panel" href="{{ panel }}/">Wardrobe <span aria-hidden="true">↗</span></a>
+    </div>
+</header>
+<main id="main">{% block body %}{% endblock %}</main>
+<footer class="site-footer">
+    <div class="site-frame footer-wrap">
+        <div>
+            <a class="brand" href="/"><img src="/static/mark.png" alt="" width="32" height="32"><strong>DREX<span>CLIENT</span></strong></a>
+            <p>An independent Android client.</p>
+        </div>
+        <nav aria-label="Resources">
+            <a href="/about">About</a>
+            <a href="/terms">Terms</a>
+            <a href="/privacy">Privacy</a>
+            <a href="/data-removal">Data removal</a>
+        </nav>
+        <nav aria-label="Community and staff">
+            <a href="{{ github }}">GitHub ↗</a>
+            <a href="{{ panel }}/">Wardrobe ↗</a>
+            <a href="{{ panel }}/admin">Staff panel ↗</a>
+        </nav>
+    </div>
+    <div class="site-frame footer-bottom">DrexClient is an independent project. Minecraft is a trademark of Mojang Synergies AB.</div>
+</footer>
+</body>
+</html>

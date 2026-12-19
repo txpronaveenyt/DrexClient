@@ -1,0 +1,12 @@
+{% extends "panel_base.html" %}
+{% block title %}{{ error.name }} · DrexClient{% endblock %}
+{% block content %}
+<main class="site-frame wardrobe-main">
+    <section class="glass narrow">
+        <a class="brand" href="/"><img src="/static/mark.png" alt="" width="34" height="34"><strong>DREX<span>CLIENT</span></strong></a>
+        <h1>{{ error.name }}</h1>
+        <p class="muted">{{ error.description }}</p>
+        <div class="error-actions"><a href="/" class="button quiet">Wardrobe</a>{% if staff %}<a href="/admin" class="button primary">Admin overview</a>{% endif %}</div>
+    </section>
+</main>
+{% endblock %}

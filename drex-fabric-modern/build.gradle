@@ -7,4 +7,4 @@ dependencies {
     modImplementation 'net.fabricmc:fabric-loader:0.18.4'
 }
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
-loom { mixin { defaultRefmapName = 'drex.refmap.json' } }
+loom { mixin { useLegacyMixinAp = true; defaultRefmapName = 'drex.refmap.json' } }

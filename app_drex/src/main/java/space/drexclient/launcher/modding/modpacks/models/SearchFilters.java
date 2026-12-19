@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 public class SearchFilters {
     public boolean isModpack;
     public String name;
+    public int modLoaderType;
     @Nullable public String mcVersion;
 
 }

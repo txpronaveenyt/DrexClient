@@ -167,6 +167,7 @@ public class JREUtils {
         return GpuUtils.getGlInfo().glesMajorVersion;
     }
     public static native int chdir(String path);
+    public static native byte[] getWorkingDirectory();
 
     public static native void setLdLibraryPath(String ldLibraryPath);
     // See the redirect hook on the JNI side

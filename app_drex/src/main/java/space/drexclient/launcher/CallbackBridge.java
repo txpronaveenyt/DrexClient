@@ -41,6 +41,7 @@ public class CallbackBridge {
 
     public static native int pauseFrameCount();
     public static native int editorKey();
+    public static native void mobileAction(int index,boolean down);
     public static native boolean engineHudActive();
     public static native void setHudInsets(long packed);
 

@@ -103,26 +103,46 @@ final class BadgePresence {
     private boolean checked;
     private final Map<Object,Object> tabIcons=new IdentityHashMap<>();
     private Object mark;
-    Object texture(GameAccess a,UUID id){
-        try{
-            if(!checked){
-                checked=true;
-                lookup=Class.forName("space.drexclient.wardrobe.SharedWardrobe",false,a.loader).getMethod("badge",UUID.class);
-            }
-            if(lookup!=null){
-                Object chosen=lookup.invoke(null,id);if(chosen!=null)return chosen;
-                Session here=session;if(here==null||System.nanoTime()>=here.expires)return null;
-                String tag=tags.get(id);if(tag==null){if(tags.size()>=4096)tags.clear();tag=here.tag(id);tags.put(id,tag);}
-                if(here.members.contains(tag)){
-                    if(mark==null)try(InputStream in=BadgePresence.class.getResourceAsStream("/drex-mark.png")){
-                        Object pixels=a.method(a.cls("image"),"read",InputStream.class).invoke(null,in);
-                        mark=a.registerTexture(a.newTexture(pixels),"drex_mark");
+    Object texture(GameAccess a, UUID id) {
+        try {
+            boolean showDefault = false;
+            Object player = a.get("mc", "player", a.mc);
+            if (player != null && id.equals(a.call(player, "uuid"))) showDefault = true;
+            if (!showDefault) {
+                Session here = session;
+                if (here != null && System.nanoTime() < here.expires) {
+                    String tag = tags.get(id);
+                    if (tag == null) {
+                        if (tags.size() >= 4096) tags.clear();
+                        tag = here.tag(id);
+                        tags.put(id, tag);
                     }
-                    return mark;
+                    showDefault = here.members.contains(tag);
                 }
             }
-        }catch(Exception|LinkageError ignored){}
-        return null;
+            if (!checked) {
+                checked = true;
+                try {
+                    lookup = Class.forName("space.drexclient.wardrobe.SharedWardrobe", false, a.loader)
+                            .getMethod("badge", UUID.class);
+                } catch (ClassNotFoundException ignored) {
+                    // The Drex Mark also works without the optional Fabric companion.
+                }
+            }
+            if (lookup != null) {
+                Object chosen = lookup.invoke(null, id);
+                if (chosen != null) return chosen;
+            }
+            if (showDefault && mark == null) {
+                try (InputStream in = BadgePresence.class.getResourceAsStream("/drex-mark.png")) {
+                    Object pixels = a.method(a.cls("image"), "read", InputStream.class).invoke(null, in);
+                    mark = a.registerTexture(a.newTexture(pixels), "drex_mark");
+                }
+            }
+            return showDefault ? mark : null;
+        } catch (Exception | LinkageError ignored) {
+            return null;
+        }
     }
     void drawTab(GameAccess a,Object ctx,Object name,int x,int y){
         Object tex=tabIcons.get(name);

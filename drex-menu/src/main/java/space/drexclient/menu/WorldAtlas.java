@@ -40,7 +40,7 @@ final class WorldAtlas {
                 Path path=(Path)a.method(server.getClass(),"savePath",a.cls("saveType")).invoke(server,a.get("saveType","rootPath",null));
                 id="save:"+path.toAbsolutePath().normalize();
             }else{
-                Object remote=a.call(a.mc,"server");if(remote==null)return;
+                Object remote=a.call(a.mc,"server");if(remote==null){world=null;return;}
                 id="server:"+a.get("serverType","address",remote);
             }
             String dimension=a.call(a.call(w,"worldKey"),"registryId").toString();

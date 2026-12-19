@@ -3,10 +3,10 @@ package com.kdt.mcgui;
 
 import android.content.Context;
 import android.util.AttributeSet;
-import android.util.Log;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -16,6 +16,7 @@ import androidx.annotation.StringRes;
 import androidx.constraintlayout.widget.ConstraintLayout;
 
 import space.drexclient.launcher.R;
+import space.drexclient.launcher.ui.Vault;
 
 import space.drexclient.launcher.progresskeeper.ProgressKeeper;
 import space.drexclient.launcher.progresskeeper.ProgressListener;
@@ -34,6 +35,7 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
     public static final String DOWNLOAD_GAME = "download_minecraft";
     public static final String DOWNLOAD_VERSION_LIST = "download_verlist";
     public static final String AUTHENTICATE = "authenticate";
+    public static final String INSTALL_MOD = "install_mod";
     public static final String INSTALL_MODPACK = "install_modpack";
     public static final String EXTRACT_COMPONENTS = "extract_components";
     public static final String EXTRACT_SINGLE_FILES = "extract_single_files";
@@ -62,6 +64,10 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
     private LinearLayout mLinearLayout;
     private TextView mTaskNumberDisplayer;
     private ImageView mFlipArrow;
+    private View mDetails;
+    private TextView mSummary;
+    private ProgressBar mSummaryBar;
+    private int mTaskCount;
 
 
 
@@ -85,9 +91,12 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
         mLinearLayout = findViewById(R.id.progress_linear_layout);
         mTaskNumberDisplayer = findViewById(R.id.progress_textview);
         mFlipArrow = findViewById(R.id.progress_flip_arrow);
-        setBackgroundColor(0xff1c161e);
-        mFlipArrow.setRotation(180);
-        setOnClickListener(this);
+        mDetails = findViewById(R.id.progress_details);
+        mSummary = findViewById(R.id.progress_summary_label);
+        mSummaryBar = findViewById(R.id.progress_summary_bar);
+        setBackground(Vault.surface(getContext(), Vault.SURFACE, Vault.BORDER, 11));
+        findViewById(R.id.progress_header).setOnClickListener(this);
+        mFlipArrow.setRotation(0);
     }
 
 
@@ -129,21 +138,48 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
 
     @Override
     public void onClick(View v) {
-        View details = findViewById(R.id.progress_details);
-        details.setVisibility(details.getVisibility() == GONE ? VISIBLE : GONE);
-        mFlipArrow.setRotation(details.getVisibility() == GONE? 0 : 180);
+        boolean expand = mDetails.getVisibility() != VISIBLE;
+        mDetails.setVisibility(expand ? VISIBLE : GONE);
+        mFlipArrow.setRotation(expand ? 180 : 0);
     }
 
     @Override
-    public boolean onUpdateTaskCount(int tc) {
-        post(()->{
-            if(tc > 0) {
-                mTaskNumberDisplayer.setText(getContext().getString(R.string.drex_task_queue, tc));
-                setVisibility(VISIBLE);
-            }else
-                setVisibility(GONE);
+    public boolean onUpdateTaskCount(int count) {
+        post(() -> {
+            mTaskCount = count;
+            setVisibility(count > 0 ? VISIBLE : GONE);
+            if (count == 0) {
+                mDetails.setVisibility(GONE);
+                mFlipArrow.setRotation(0);
+            }
+            refreshSummary();
         });
         return false;
+    }
+
+    private void refreshSummary() {
+        LayoutProgressListener current = null;
+        for (LayoutProgressListener task : mMap) {
+            if (task.isAttached) {
+                current = task;
+                break;
+            }
+        }
+        int progress = current == null ? -1 : current.progress;
+        CharSequence title = current == null ? "" : current.label.getText();
+        if (title.length() == 0) mSummary.setText(R.string.drex_progress_preparing);
+        else mSummary.setText(title);
+        mSummaryBar.setIndeterminate(progress < 0 || progress > 100);
+        if (!mSummaryBar.isIndeterminate()) mSummaryBar.setProgress(progress);
+        mTaskNumberDisplayer.setText(mTaskCount > 1
+                ? getContext().getString(R.string.drex_task_queue, mTaskCount)
+                : !mSummaryBar.isIndeterminate() ? progress + "%" : "");
+        android.view.ViewGroup.LayoutParams bounds = mDetails.getLayoutParams();
+        int height = mTaskCount > 2 ? Vault.dp(getContext(), 105) : -2;
+        if (bounds.height != height) {
+            bounds.height = height;
+            mDetails.setLayoutParams(bounds);
+        }
     }
 
     class LayoutProgressListener implements ProgressListener {
@@ -154,6 +190,7 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
         final android.widget.ProgressBar meter;
         final LinearLayout.LayoutParams params;
         boolean isAttached = false;
+        int progress = -1;
         public LayoutProgressListener(String progressKey) {
             this.progressKey = progressKey;
             row = new LinearLayout(getContext());
@@ -178,20 +215,23 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
         @Override
         public void onProgressStarted() {
             post(()-> {
-                Log.i("ProgressLayout", "onProgressStarted");
                 if(!isAttached) mLinearLayout.addView(row, params);
                 isAttached = true;
+                refreshSummary();
             });
         }
 
         @Override
         public void onProgressUpdated(int progress, int resid, Object... va) {
             post(()-> {
-                meter.setProgress(progress);
+                this.progress = progress;
+                meter.setIndeterminate(progress < 0 || progress > 100);
+                if (!meter.isIndeterminate()) meter.setProgress(progress);
                 percent.setText(progress >= 0 && progress <= 100 ? progress + "%" : "");
                 if(resid != -1) label.setText(getContext().getString(resid, va));
-                else if(va.length > 0 && va[0] != null)label.setText((String)va[0]);
+                else if(va.length > 0 && va[0] != null)label.setText(String.valueOf(va[0]));
                 else label.setText(progressKey.replace('_', ' '));
+                refreshSummary();
             });
         }
 
@@ -200,6 +240,8 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
             post(()-> {
                 mLinearLayout.removeView(row);
                 isAttached = false;
+                progress = -1;
+                refreshSummary();
             });
         }
     }

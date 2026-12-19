@@ -1,0 +1,5 @@
+# Place this location in the existing HTTPS server for drexclient.fun.
+location / {
+    proxy_set_header Host $host;
+    proxy_pass http://127.0.0.1:8789;
+}

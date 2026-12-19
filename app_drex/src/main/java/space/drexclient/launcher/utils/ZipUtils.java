@@ -45,13 +45,22 @@ public class ZipUtils {
             ZipEntry zipEntry = zipEntries.nextElement();
             String entryName = zipEntry.getName();
             if(!entryName.startsWith(dirName) || zipEntry.isDirectory()) continue;
-            File zipDestination = new File(destination, entryName.substring(dirNameLen));
+            File zipDestination = safeDestination(destination, entryName.substring(dirNameLen));
             FileUtils.ensureParentDirectory(zipDestination);
             try (InputStream inputStream = zipFile.getInputStream(zipEntry);
                  OutputStream outputStream = new FileOutputStream(zipDestination)) {
                 IOUtils.copy(inputStream, outputStream);
             }
         }
+    }
+
+    public static File safeDestination(File directory, String entry) throws IOException {
+        if (entry == null || entry.isEmpty() || entry.startsWith("/") || entry.indexOf('\\')>=0)
+            throw new IOException("Invalid archive path.");
+        String root = directory.getCanonicalPath() + File.separator;
+        File target = new File(directory, entry).getCanonicalFile();
+        if (!target.getPath().startsWith(root)) throw new IOException("Archive entry is outside the profile.");
+        return target;
     }
 
     /**
@@ -64,10 +73,12 @@ public class ZipUtils {
         ZipEntry entry;
         while((entry = inputStream.getNextEntry()) != null) {
             if(entry.isDirectory()) {
-                FileUtils.ensureDirectory(new File(destination, entry.getName()));
+                FileUtils.ensureDirectory(safeDestination(destination,entry.getName()));
                 continue;
             }
-            try(FileOutputStream fs = new FileOutputStream(new File(destination, entry.getName()))) {
+            File out = safeDestination(destination,entry.getName());
+            FileUtils.ensureParentDirectory(out);
+            try(FileOutputStream fs = new FileOutputStream(out)) {
                 IOUtils.copy(inputStream, fs);
             }
         }

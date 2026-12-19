@@ -32,7 +32,6 @@ import space.drexclient.launcher.utils.ZipUtils;
 import java.io.File;
 import java.io.IOException;
 import java.net.URL;
-import java.net.URLDecoder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.regex.Pattern;
@@ -65,6 +64,7 @@ public class CurseforgeApi implements ModpackApi{
         params.put("gameId", CURSEFORGE_MC_GAME_ID);
         params.put("classId", searchFilters.isModpack ? CURSEFORGE_MODPACK_CLASS_ID : CURSEFORGE_MOD_CLASS_ID);
         params.put("searchFilter", searchFilters.name);
+        if(searchFilters.modLoaderType>0) params.put("modLoaderType",searchFilters.modLoaderType);
         params.put("sortField", CURSEFORGE_SORT_RELEVANCY);
         params.put("sortOrder", "desc");
         if(searchFilters.mcVersion != null && !searchFilters.mcVersion.isEmpty())
@@ -81,23 +81,21 @@ public class CurseforgeApi implements ModpackApi{
         for(int i = 0; i < dataArray.size(); i++) {
             JsonObject dataElement = dataArray.get(i).getAsJsonObject();
             JsonElement allowModDistribution = dataElement.get("allowModDistribution");
-            // Gson automatically casts null to false, which leans to issues
-            // So, only check the distribution flag if it is non-null
-            if(!allowModDistribution.isJsonNull() && !allowModDistribution.getAsBoolean()) {
-                Log.i("CurseforgeApi", "Skipping modpack "+dataElement.get("name").getAsString() + " because curseforge sucks");
+            if(allowModDistribution!=null && !allowModDistribution.isJsonNull() && !allowModDistribution.getAsBoolean())
                 continue;
-            }
+            JsonObject logo=GsonJsonUtils.getJsonObjectSafe(dataElement,"logo");
+            String thumbnail=GsonJsonUtils.getStringSafe(logo,"thumbnailUrl");
             ModItem modItem = new ModItem(Constants.SOURCE_CURSEFORGE,
                     searchFilters.isModpack,
                     dataElement.get("id").getAsString(),
                     dataElement.get("name").getAsString(),
                     dataElement.get("summary").getAsString(),
-                    dataElement.getAsJsonObject("logo").get("thumbnailUrl").getAsString());
+                    thumbnail);
             modItemList.add(modItem);
         }
         if(curseforgeSearchResult == null) curseforgeSearchResult = new CurseforgeSearchResult();
         curseforgeSearchResult.results = modItemList.toArray(new ModItem[0]);
-        curseforgeSearchResult.totalResultCount = paginationInfo.get("totalCount").getAsInt();
+        curseforgeSearchResult.totalResultCount = GsonJsonUtils.getIntSafe(paginationInfo,"totalCount",dataArray.size());
         curseforgeSearchResult.previousOffset += dataArray.size();
         return curseforgeSearchResult;
 
@@ -122,7 +120,7 @@ public class CurseforgeApi implements ModpackApi{
             versionNames[i] = modDetail.get("displayName").getAsString();
 
             JsonElement downloadUrl = modDetail.get("downloadUrl");
-            versionUrls[i] = downloadUrl.getAsString();
+            versionUrls[i] = downloadUrl==null||downloadUrl.isJsonNull()?null:downloadUrl.getAsString();
 
             JsonArray gameVersions = modDetail.getAsJsonArray("gameVersions");
             for(JsonElement jsonElement : gameVersions) {
@@ -161,7 +159,7 @@ public class CurseforgeApi implements ModpackApi{
         Log.i("CurseforgeApi", "filtering...");
         for(int i = 0; i < data.size(); i++) {
             JsonObject fileInfo = data.get(i).getAsJsonObject();
-            if(fileInfo.get("isServerPack").getAsBoolean()) continue;
+            if(fileInfo.has("isServerPack") && !fileInfo.get("isServerPack").isJsonNull() && fileInfo.get("isServerPack").getAsBoolean()) continue;
             objectList.add(fileInfo);
         }
         Log.i("CurseforgeApi", "pag_end");
@@ -187,6 +185,7 @@ public class CurseforgeApi implements ModpackApi{
             }
             String overridesDir = "overrides";
             if(curseManifest.overrides != null) overridesDir = curseManifest.overrides;
+            if(!overridesDir.endsWith("/"))overridesDir+="/";
             ZipUtils.zipExtract(modpackZipFile, overridesDir, instanceDestination);
             return createInfo(curseManifest.minecraft);
         }
@@ -225,13 +224,17 @@ public class CurseforgeApi implements ModpackApi{
         long projectID = fileMetadata.get("modId").getAsLong();
         long fileID = fileMetadata.get("id").getAsLong();
 
-        // First try the official api endpoint
-        JsonObject response = mApiHandler.get("mods/"+projectID+"/files/"+fileID+"/download-url", JsonObject.class);
-        if (response != null && !response.get("data").isJsonNull())
-            return response.get("data").getAsString();
-
-        // Otherwise, fallback to building an edge link
-        return String.format("https://edge.forgecdn.net/files/%s/%s/%s", fileID/1000, fileID % 1000, fileMetadata.get("fileName").getAsString());
+        JsonElement link=fileMetadata.get("downloadUrl");
+        if(link==null||link.isJsonNull()){
+            JsonObject response=mApiHandler.get("mods/"+projectID+"/files/"+fileID+"/download-url",JsonObject.class);
+            if(response!=null)link=response.get("data");
+        }
+        if(link==null||link.isJsonNull())
+            throw new IOException("CurseForge does not allow this file to be downloaded by third-party clients. Project "+projectID+".");
+        URL parsed=new URL(link.getAsString());
+        if(!"https".equals(parsed.getProtocol())||!parsed.getHost().endsWith(".forgecdn.net")||parsed.getUserInfo()!=null)
+            throw new IOException("Unexpected CurseForge file host.");
+        return link.getAsString();
     }
 
     private void checkRequiredFileFields(JsonObject fileMetadata) throws IOException {
@@ -270,7 +273,7 @@ public class CurseforgeApi implements ModpackApi{
     }
 
     private boolean verifyManifest(CurseManifest manifest) {
-        if(!"minecraftModpack".equals(manifest.manifestType)) return false;
+        if(manifest==null || manifest.files==null || !"minecraftModpack".equals(manifest.manifestType)) return false;
         if(manifest.manifestVersion != 1) return false;
         if(manifest.minecraft == null) return false;
         if(manifest.minecraft.version == null) return false;
@@ -313,7 +316,18 @@ public class CurseforgeApi implements ModpackApi{
             checkRequiredFileFields(fileMetadata);
             String url = getDownloadUrl(fileMetadata);
             this.url = new URL(url);
-            this.path = new File(mInstanceDestination, "mods/"+ URLDecoder.decode(FileUtils.getFileName(url),"UTF-8"));
+            String name=fileMetadata.get("fileName").getAsString();
+            if(!name.matches("[A-Za-z0-9_ ().+\\-]{1,175}\\.(jar|zip)"))throw new IOException("Invalid modpack file name.");
+            String directory="mods";
+            if(name.endsWith(".zip")){
+                JsonObject response=mApiHandler.get("mods/"+mFile.projectID,JsonObject.class);
+                JsonObject project=GsonJsonUtils.getJsonObjectSafe(response,"data");
+                int category=GsonJsonUtils.getIntSafe(project,"classId",0);
+                if(category==12)directory="resourcepacks";
+                else if(category==6552)directory="shaderpacks";
+                else throw new IOException("Unsupported CurseForge archive type in this pack.");
+            }
+            this.path = ZipUtils.safeDestination(mInstanceDestination,directory+"/"+name);
             FileUtils.ensureParentDirectorySilently(this.path);
             this.sha1Hash = getSha1FromModData(fileMetadata);
             this.size = fileMetadata.get("fileLength").getAsLong();

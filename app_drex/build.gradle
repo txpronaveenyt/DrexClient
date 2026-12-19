@@ -9,11 +9,13 @@ static def getDate() { return new Date().format('yyyyMMdd') }
 
 static def getDateSeconds() {
     if (System.getenv("GITHUB_ACTIONS") == "true") {
-        return 210100 + Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER"))
+        return 400040 + Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER"))
     } else {
-        return 210100
+        return 400040
     }
 }
+
+def drexApplicationId = 'com.drexclient.fun'
 
 def getCFApiKey = {
     String key = System.getenv("CURSEFORGE_API_KEY")
@@ -69,11 +71,11 @@ android {
     }
 
     defaultConfig {
-        applicationId "space.drexclient.mobile"
+        applicationId drexApplicationId
         minSdkVersion 21
         targetSdkVersion 36
         versionCode getDateSeconds()
-        versionName "2.1.1"
+        versionName "4.0.4"
         multiDexEnabled false //important
         resValue 'string', 'curseforge_api_key', getCFApiKey()
         ['DREX_MS_CLIENT_ID', 'DREX_ELY_CLIENT_ID', 'DREX_ELY_BASE_URL'].each { key ->
@@ -82,6 +84,11 @@ android {
                 throw new GradleException("Use an HTTPS base URL without a trailing slash for " + key)
             buildConfigField 'String', key, groovy.json.JsonOutput.toJson(value)
         }
+        String assistantUrl = providers.gradleProperty('DREX_ASSISTANT_URL')
+                .getOrElse('https://api.drexclient.fun/v1/assistant')
+        if (!(assistantUrl ==~ /https:\/\/[A-Za-z0-9.-]+\/v1\/assistant/))
+            throw new GradleException('DREX_ASSISTANT_URL must be an HTTPS /v1/assistant endpoint')
+        buildConfigField 'String', 'DREX_ASSISTANT_URL', groovy.json.JsonOutput.toJson(assistantUrl)
         resValue 'string', 'group_id', 'git.artdeell'
     }
 
@@ -105,8 +112,8 @@ android {
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.debug
-            resValue 'string', 'application_package', 'space.drexclient.mobile.debug'
-            resValue 'string', 'storageProviderAuthorities', 'space.drexclient.mobile.scoped.gamefolder.debug'
+            resValue 'string', 'application_package', drexApplicationId + '.debug'
+            resValue 'string', 'storageProviderAuthorities', drexApplicationId + '.debug.scoped.gamefolder'
         }
         proguard {
             initWith debug
@@ -126,8 +133,8 @@ android {
             // defaultConfig already set
             // multiDexEnabled = true
             // debuggable = true
-            resValue 'string', 'storageProviderAuthorities', 'space.drexclient.mobile.scoped.gamefolder'
-            resValue 'string', 'application_package', 'space.drexclient.mobile'
+            resValue 'string', 'storageProviderAuthorities', drexApplicationId + '.scoped.gamefolder'
+            resValue 'string', 'application_package', drexApplicationId
         }
         sideload {
             initWith release
@@ -175,6 +182,18 @@ android {
     buildFeatures {
         prefab true
         buildConfig true
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType('gplay')) { variant ->
+        variant.minSdk = 24
+    }
+
+    onVariants(selector().withBuildType('gplay')) { variant ->
+        variant.outputs.each { output ->
+            output.versionCode.set(getDateSeconds() + 1)
+        }
     }
 }
 

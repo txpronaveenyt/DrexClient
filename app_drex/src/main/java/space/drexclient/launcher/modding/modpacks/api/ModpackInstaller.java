@@ -51,9 +51,10 @@ public class ModpackInstaller {
                 instance.installer.start();
             }
             else ContextExecutor.executeActivity(activity -> Toast.makeText(activity, R.string.modpack_install_toast_success, Toast.LENGTH_SHORT).show());
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             Instances.removeInstance(instance);
-            throw e;
+            if(e instanceof IOException)throw (IOException)e;
+            throw new IOException("Could not install this modpack profile.",e);
         } finally {
             modpackFile.delete();
             ProgressLayout.clearProgress(ProgressLayout.INSTALL_MODPACK);
@@ -64,6 +65,8 @@ public class ModpackInstaller {
 
     public static LoaderInstaller downloadModpack(ModDetail modDetail, int selectedVersion, InstallFunction installFunction) throws IOException {
         String versionUrl = modDetail.versionUrls[selectedVersion];
+        if(versionUrl==null||!versionUrl.startsWith("https://"))
+            throw new IOException("The provider has not made this file available for download.");
         String versionHash = modDetail.versionHashes[selectedVersion];
         String modpackName = FileUtils.escapeFileName(modDetail.title.toLowerCase(Locale.ROOT) + " " + modDetail.versionNames[selectedVersion]);
         String name = modDetail.title;

@@ -8,6 +8,20 @@ namespace {
 std::unique_ptr<discordpp::Client> client;
 std::uint64_t generation;
 int outcome;
+bool socialActive;
+uint64_t lobbyId;
+std::string partySecret;
+std::optional<discordpp::Activity> publicPresence;
+bool privatePartyPublished;
+void addParty(discordpp::Activity& a) {
+    if (!lobbyId || partySecret.empty()) return;
+    discordpp::ActivitySecrets secrets; secrets.SetJoin(partySecret); a.SetSecrets(secrets);
+    discordpp::ActivityParty party; party.SetId(std::to_string(lobbyId));
+    auto lobby=client->GetLobbyHandle(lobbyId);
+    if(lobby) party.SetCurrentSize(static_cast<int>(lobby->LobbyMemberIds().size()));
+    a.SetParty(party);
+    a.SetSupportedPlatforms(discordpp::ActivityGamePlatforms::Android);
+}
 std::string value(JNIEnv* env, jstring s) {
     const char* bytes = env->GetStringUTFChars(s, nullptr);
     if (!bytes) return {};
@@ -25,15 +39,20 @@ void button(discordpp::Activity& activity, const char* label, const std::string&
 
 extern "C" JNIEXPORT void JNICALL
 Java_space_drexclient_launcher_DiscordPresence_publish(JNIEnv* env, jclass, jstring details,
-                                                      jlong start, jstring invite, jboolean playing) {
+                                                      jlong start, jstring invite, jboolean playing, jstring ign) {
     if (!client) {
         client = std::make_unique<discordpp::Client>();
         client->SetApplicationId(1575432013152780359ULL);
     }
     discordpp::Activity activity;
     activity.SetType(discordpp::ActivityTypes::Playing);
+    activity.SetName("DrexClient");
     activity.SetDetails(value(env, details));
-    activity.SetState(playing ? "Playing on Android" : "Minecraft Java Launcher for Android");
+    std::string username = value(env, ign);
+    bool linkedGame = playing && socialActive && client->GetStatus() == discordpp::Client::Status::Ready
+            && !username.empty();
+    activity.SetState(linkedGame ? "Minecraft IGN: " + username :
+                      playing ? "Playing on Android" : "Minecraft Java Launcher for Android");
     if (start) {
         discordpp::ActivityTimestamps timestamps;
         timestamps.SetStart(start);
@@ -45,6 +64,8 @@ Java_space_drexclient_launcher_DiscordPresence_publish(JNIEnv* env, jclass, jstr
     activity.SetAssets(assets);
     button(activity, "Download DrexClient", "https://drexclient.fun");
     button(activity, "Join Discord", value(env, invite));
+    publicPresence = activity;
+    addParty(activity);
     const auto request = ++generation;
     outcome = 0;
     client->UpdateRichPresence(std::move(activity), [request](discordpp::ClientResult result) {
@@ -64,9 +85,12 @@ Java_space_drexclient_launcher_DiscordPresence_pump(JNIEnv*, jclass) {
 extern "C" JNIEXPORT void JNICALL
 Java_space_drexclient_launcher_DiscordPresence_clear(JNIEnv*, jclass) {
     ++generation;
+    publicPresence.reset();
     if (client) {
         client->ClearRichPresence();
         discordpp::RunCallbacks();
-        client.reset();
+        if(!socialActive) client.reset();
     }
 }
+
+#include "discord_social.inc"

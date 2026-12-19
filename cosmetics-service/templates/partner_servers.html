@@ -1,0 +1,46 @@
+{% macro server_fields(server) %}
+    <label>Server name
+        <input name="name" value="{{ server.name if server else '' }}" maxlength="60" required>
+    </label>
+    <label>Java address
+        <input name="address" value="{{ server.address if server else '' }}" placeholder="play.example.net" maxlength="270" required>
+    </label>
+    <label>Display order
+        <input name="position" type="number" min="0" max="9999" value="{{ server.position if server else 0 }}" required>
+    </label>
+    <label>Visibility
+        <select name="published">
+            <option value="0" {% if not server or not server.published %}selected{% endif %}>Hidden</option>
+            <option value="1" {% if server and server.published %}selected{% endif %}>Published</option>
+        </select>
+    </label>
+{% endmacro %}
+<div class="page-heading">
+    <div><h1>Integrations</h1><p class="muted">Manage the Partnered Servers list shown in DrexClient.</p></div>
+</div>
+<section class="glass panel-card">
+    <div class="card-heading"><h2>Add a partner server</h2></div>
+    <form class="inline-form" method="post" action="{{ url_for('manage_partner_server') }}">
+        <input type="hidden" name="csrf" value="{{ session.csrf }}">
+        {{ server_fields(none) }}
+        <button class="button primary" name="action" value="save">Add server</button>
+    </form>
+</section>
+<section class="glass data-card">
+    <div class="card-heading"><h2>Partnered Servers</h2></div>
+    {% for server in partners %}
+    <div class="partner-edit">
+        <form class="inline-form" method="post" action="{{ url_for('manage_partner_server') }}">
+            <input type="hidden" name="csrf" value="{{ session.csrf }}">
+            <input type="hidden" name="server_id" value="{{ server.id }}">
+            {{ server_fields(server) }}
+            <button class="button quiet" name="action" value="save">Save</button>
+        </form>
+        <form method="post" action="{{ url_for('manage_partner_server') }}" data-confirm="Remove this partner server from the launcher directory?">
+            <input type="hidden" name="csrf" value="{{ session.csrf }}">
+            <input type="hidden" name="server_id" value="{{ server.id }}">
+            <button class="button danger small" name="action" value="remove">Remove</button>
+        </form>
+    </div>
+    {% else %}<p class="empty-copy">No partner servers yet.</p>{% endfor %}
+</section>

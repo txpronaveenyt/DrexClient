@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <meta name="theme-color" content="#0b090d">
+    <title>{% block title %}Drex Wardrobe{% endblock %}</title>
+    <link rel="icon" href="/static/mark.png">
+    <link rel="stylesheet" href="/static/web.css">
+    <link rel="stylesheet" href="/static/panel.css">
+    <script src="/static/web.js" defer></script>
+</head>
+<body class="panel-body">
+{% macro token() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+{% macro logout_button() %}
+<form method="post" action="/logout">{{ token() }}<button class="button quiet small" type="submit">Sign out</button></form>
+{% endmacro %}
+{% block content %}{% endblock %}
+</body>
+</html>

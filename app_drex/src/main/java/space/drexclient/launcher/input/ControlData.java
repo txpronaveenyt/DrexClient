@@ -172,7 +172,21 @@ public class ControlData {
                     new ControlData("SCROLLUP", new int[]{SPECIALBTN_SCROLLUP}, "${margin}", "${margin}"),
                     new ControlData("SCROLLDOWN", new int[]{SPECIALBTN_SCROLLDOWN}, "${margin}", "${margin}"),
                     new ControlData("MENU", new int[]{SPECIALBTN_MENU}, "${margin}", "${margin}"),
-                    new ControlData("KeyboardPan", new int[]{SPECIALBTN_KEYBOARDPAN}, "${margin}", "${margin}")
+                    new ControlData("KeyboardPan", new int[]{SPECIALBTN_KEYBOARDPAN}, "${margin}", "${margin}"),
+                    new ControlData("Discord Hub", new int[]{-11}, "${margin}", "${margin}"),
+                    new ControlData("Toggle microphone", new int[]{-12}, "${margin}", "${margin}"),
+                    new ControlData("Toggle deafen", new int[]{-13}, "${margin}", "${margin}"),
+                    new ControlData("Push to talk", new int[]{-14}, "${margin}", "${margin}"),
+                    new ControlData("Discord friends", new int[]{-15}, "${margin}", "${margin}"),
+                    new ControlData("Discord messages", new int[]{-16}, "${margin}", "${margin}"),
+                    new ControlData("Game invitations", new int[]{-17}, "${margin}", "${margin}"),
+                    new ControlData("Gaming parties", new int[]{-18}, "${margin}", "${margin}"),
+                    new ControlData("Voice chat", new int[]{-19}, "${margin}", "${margin}"),
+                    new ControlData("Accept invitation", new int[]{-20}, "${margin}", "${margin}"),
+                    new ControlData("Dismiss invitation", new int[]{-21}, "${margin}", "${margin}"),
+                    new ControlData("Waypoint visibility", new int[]{-22}, "${margin}", "${margin}"),
+                    new ControlData("Waypoint manager", new int[]{-23}, "${margin}", "${margin}"),
+                    new ControlData("DrexGuide", new int[]{-24}, "${margin}", "${margin}")
             };
         }
 

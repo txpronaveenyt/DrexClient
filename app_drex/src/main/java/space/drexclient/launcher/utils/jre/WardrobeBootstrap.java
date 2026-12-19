@@ -7,11 +7,12 @@ import java.io.*;
 import java.util.List;
 import java.util.zip.*;
 import space.drexclient.launcher.instances.Instance;
+import space.drexclient.launcher.fragments.LocalCosmetics;
 
 public final class WardrobeBootstrap {
     public static void attach(Context context, Instance instance,List<String> args) {
         String v=instance.versionId;
-        if(v==null||!v.startsWith("fabric-loader-")||!(v.endsWith("-1.21.1")||v.endsWith("-1.21.11")))return;
+        if(!LocalCosmetics.supported(v))return;
         String asset=v.endsWith("-1.21.11")?"drex-cosmetics-modern.jar":"drex-cosmetics-0.2.0.jar";
         try{
             File[] mods=new File(instance.getGameDirectory(),"mods").listFiles((f,n)->n.endsWith(".jar")||n.endsWith(".jar.disabled"));
@@ -62,6 +63,9 @@ public final class WardrobeBootstrap {
         StringBuilder hex=new StringBuilder();
         for(byte value:digest.digest())hex.append(String.format(java.util.Locale.ROOT,"%02x",value&255));
         switch(hex.toString()){
+            case "6b9c5cab2a38fd65f5038aafb9750e981ea6cf6167feb6ca438db932fe53aece":
+            case "1a1db1a5e93d4b2957da3cbc73c67b44307fa90e5fef130ee0f90ae8ffe57c58":
+            case "bb87588edbc01479fe443bb229163638a50b45fd1322831a1b9831a5bbe49459":
             case "17a902ced412e0bcb662c337673d11f75b3cacf86810ead620b0cba1e591c3a2":
             case "25be4c3c72ba89acf69db803fab393e4712ed177b28e8e053e34eaf559af3d3f":
             case "3ef2c0635a3947cd13c1b9ea8b4918da28a6e47206ddac598161f3567cadb346":

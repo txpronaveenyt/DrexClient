@@ -4,7 +4,7 @@ import java.io.*;
 import java.util.*;
 
 public final class GameMenu {
-    private enum Page { QUIT_GAME, PRISM, EMOTES, STORE, CLOSET, STYLE, CAMERA, MANAGER, MODS, BASE, EDIT, MODULES, NOTICE, ACCOUNT, REMOVE_ACCOUNT, ADD_ACCOUNT, LOCAL_ACCOUNT, MAP, PLACES, PLACE, ICONS, NAV }
+    private enum Page { GUIDE, QUIT_GAME, PRISM, EMOTES, STORE, CLOSET, ONLINE_CLOSET, STYLE, CAMERA, MANAGER, MODS, BASE, EDIT, MODULES, NOTICE, ACCOUNT, REMOVE_ACCOUNT, ADD_ACCOUNT, LOCAL_ACCOUNT, MAP, PLACES, PLACE, ICONS, NAV }
     private static final int WHITE=0xfff5f4f5,GRAY=0xffc4c0c2,RED=0xffec3657,INK=0xed161416;
     private static GameMenu ui;
     private static Object failedScreen;
@@ -48,7 +48,8 @@ public final class GameMenu {
     }
     private int openingPlaceKey=-1;
     private WorldAtlas.Place selectedPlace;
-    private boolean atlasError;
+    private long retryAtlasAt;
+    private final WaypointSight sight=new WaypointSight();
     public static float brightness(float vanilla){return ui!=null && ui.hud.enabled("Fullbright",false)?1f:vanilla;}
     public static boolean character(int cp){
         if(ui==null || !ui.naming || (ui.page!=Page.STORE && ui.page!=Page.PLACE && ui.page!=Page.ICONS && ui.page!=Page.LOCAL_ACCOUNT && ui.page!=Page.MANAGER) || !Character.isValidCodePoint(cp))return false;
@@ -84,11 +85,14 @@ public final class GameMenu {
     private GameMenu(GameAccess access) throws Exception {
         a=access;vitals=new PlayerVitals(access);installBedrockPreset();cameraLoaded=a.loaded("drex_camera");
         hud=new HudModules(new File(System.getProperty("drex.menu.dir",new File(a.directory,"config/drexclient/menu").getPath())));
+        readUsedKeys();
         atlas=new WorldAtlas(a);mini=atlas.new Surface(56,56);chart=atlas.new Surface(144,80);
         try { account=(String)a.call(a.call(a.mc,"session"),"user"); }
         catch (ReflectiveOperationException e) { account="Account"; }
         editorBinding(hud.number("key",344));
     }
+    private static native int mobileCommands();
+    private static native void socialAction(int n);
     private static native long hudInsets();
     private static native void pauseFrameDrawn();
     private static native void editorBinding(int key);
@@ -177,25 +181,27 @@ public final class GameMenu {
             }
         }
         hits.clear();
-        if(isTitle){
+        if(isTitle && page!=Page.BASE){
             if(!panoramaFailed)try{
                 if(titlePanorama==null)titlePanorama=new TitlePanorama(a);
                 titlePanorama.draw(ctx,width,height);
             }catch(Exception|LinkageError e){e.printStackTrace();panoramaFailed=true;}
             if(panoramaFailed)a.panorama(sc,ctx);
             rect(0,0,width,height,0x9b070707);
-        }else rect(0,0,width,height,0x9206090b);
+        }else if(!isTitle)rect(0,0,width,height,0x9206090b);
         switch(page){
-            case BASE: if(isTitle)home();else pause();toolbar();break;
+            case BASE: if(isTitle)home();else {pause();toolbar();}break;
             case CAMERA: cameraMenu();break;
             case MANAGER: managerMenu();break;
             case EDIT: editor();break;
+            case GUIDE: guide();break;
             case STYLE: style();break;
             case PRISM: prism();break;
             case QUIT_GAME: menuCard("Close Minecraft?","Back to menu",()->page(Page.BASE),"Exit game",()->press(nativeButtons.get("menu.quit")));break;
             case EMOTES: emoteMenu();break;
             case STORE: storeMenu();break;
             case CLOSET: closetMenu();break;
+            case ONLINE_CLOSET: onlineClosetMenu();break;
             case MODULES: modules();break;
             case MAP: worldMap();break;
             case PLACES: places();break;
@@ -297,29 +303,153 @@ public final class GameMenu {
         }else a.method(b.getClass(),"press").invoke(b);
         focus=-1;
     }
-    private void home()throws Exception{
-        int count=5,bh=Math.min(23,Math.max(13,(height-71)/(count+2))), gap=3,bw=Math.min(146,width/2-14);
-        int x=(width-bw)/2, top=Math.max(30,(height-(count+1)*(bh+gap)-32)/2);
-        logo(x+bw/2,top,Math.min(27,bh+4));int y=top+bh+9;
-        String single=nativeButtons.containsKey("menu.singleplayer")?"menu.singleplayer":"menu.playdemo";
-        nativeButton(single,x,y,bw,bh,1,false);y+=bh+gap;
-        if(nativeButtons.containsKey("menu.multiplayer"))nativeButton("menu.multiplayer",x,y,bw,bh,7,false);
-        else button(x,y,bw,bh,"Multiplayer",7,false,()->notice("Multiplayer","Unavailable in the Minecraft demo."));
-        y+=bh+gap;
-        button(x,y,bw,bh,"Cosmetics",8,false,()->page(Page.CLOSET));y+=bh+gap;
-        button(x,y,bw,bh,"Browse",2,false,this::openManager);y+=bh+gap;
-        button(x,y,bw,bh,"Store",9,false,()->page(Page.STORE));y+=bh+Math.max(6,bh/2);
-        if(nativeButtons.containsKey("menu.quit"))button(x+12,y,bw-24,bh,labels.get("menu.quit"),10,true,()->page(Page.QUIT_GAME));
-        int left=x+bw+6, right=width-5;
-        int labelWidth=Math.min(right-left,Math.max(64,a.width(account)+24));
-        int size=Math.min(98,Math.min(height/3,(right-left)*164/112));
-        int cx=Math.max(left+labelWidth/2,Math.min(right-(labelWidth+1)/2,width*7/8));
-        int topY=(height-size-20)/2;
-        avatar(account,cx,topY,size);
-        int modelWidth=size*112/164;
-        hits.add(new Hit(cx-modelWidth/2,topY,modelWidth,size,this::openAccounts));
-        button(cx-labelWidth/2,topY+size,labelWidth,20,account,1,false,this::openAccounts);
+    private static final int STUDIO_IMAGE_WIDTH=1536, STUDIO_IMAGE_HEIGHT=1024, STUDIO_PLINTH=669;
+    private static final int STUDIO_PANEL=0xf2241b21, STUDIO_BORDER=0xff60434c;
+    private static final String[] STUDIO_COSMETICS={"Skin","Cape","Wings","Emotes"};
+    private static final int[] STUDIO_COSMETICS_ICONS={1,8,9,7};
+    private Object studioTexture;
+
+    private int studioBackdrop() throws Exception {
+        if(studioTexture==null)try(InputStream in=GameMenu.class.getResourceAsStream("/player-studio.png")){
+            Object image=a.method(a.cls("image"),"read",InputStream.class).invoke(null,in);
+            studioTexture=a.registerTexture(a.newTexture(image),"player_studio");
+        }
+        int sourceWidth=Math.min(STUDIO_IMAGE_WIDTH,STUDIO_IMAGE_HEIGHT*width/Math.max(1,height));
+        int sourceHeight=Math.min(STUDIO_IMAGE_HEIGHT,STUDIO_IMAGE_WIDTH*height/Math.max(1,width));
+        int top=Math.max(0,Math.min(STUDIO_IMAGE_HEIGHT-sourceHeight,STUDIO_PLINTH-sourceHeight*73/100));
+        a.blit(g,studioTexture,0,0,width,height,(STUDIO_IMAGE_WIDTH-sourceWidth)/2f,top,
+                sourceWidth,sourceHeight,STUDIO_IMAGE_WIDTH,STUDIO_IMAGE_HEIGHT);
+        return (STUDIO_PLINTH-top)*height/Math.max(1,sourceHeight);
     }
+
+    private void wardrobeSlot(int n){slot=n;styleIndex=0;page(n<=2?Page.CLOSET:Page.ONLINE_CLOSET);}
+
+    private void playFromStudio(String key)throws Exception{
+        Object b=nativeButtons.get(key);
+        if(b!=null && (boolean)a.get("widget","active",b))press(b);
+        else notice("Minecraft","This profile does not have access to this game mode.");
+    }
+
+    private void studioPlayer(int stageY) throws Exception {
+        if(preview==null)preview=new PlayerPreview(a);
+        int modelHeight=Math.min(height*53/100,width*36/100);
+        int ovalWidth=Math.min(width*22/100,height*33/100), ovalHeight=Math.max(3,height/32);
+        for(int row=0;row<ovalHeight;row++){
+            double y=(row+.5)*2/ovalHeight-1;
+            int radius=(int)Math.round(ovalWidth*.5*Math.sqrt(1-y*y));
+            int color=Math.abs(y)>.76?0xff9e3145:Math.abs(y)>.48?0xff4e2630:0xff2d252a;
+            rect(width/2-radius,stageY-ovalHeight/2+row,radius*2,1,color);
+        }
+        int modelTop=stageY-ovalHeight/4-modelHeight*95/100;
+        preview.draw(g,account,width/2,modelTop,modelHeight,true);
+        hits.add(new Hit(width/2-modelHeight/3,modelTop,modelHeight*2/3,modelHeight,this::openAccounts));
+    }
+
+    private void home() throws Exception {
+        studioPlayer(studioBackdrop());
+        int margin=Math.max(5,width/53), gap=Math.max(2,margin/4);
+        long safe=hudInsets();
+        int left=margin+hudEdge(safe,width),right=width-margin-hudEdge(safe>>>32,width);
+        int topMargin=margin+hudEdge(safe>>>16,height);
+        int scale=Math.max(1,Math.min(height/212,width/360));
+        int toolSize=Math.max(10,Math.min(height/15,width/20));
+        int brandIcon=Math.min(toolSize+3,24*scale);
+        icon(0,left,topMargin,brandIcon);
+        String brand="§lDREXCLIENT";
+        a.scaledText(g,brand,left+brandIcon+5+a.width(brand)*scale/2,
+                topMargin+(brandIcon-8*scale)/2,WHITE,scale);
+        studioTools(right,topMargin,toolSize,gap);
+
+        int cosmeticsWidth=Math.min(width/4,Math.max(92,width*19/100));
+        int rowHeight=Math.max(13,height/15);
+        int cosmeticsTop=Math.max(topMargin+toolSize+gap,height/4);
+        int headingHeight=rowHeight+gap;
+        studioFrame(left,cosmeticsTop,cosmeticsWidth,headingHeight+rowHeight*4+gap,
+                STUDIO_BORDER,STUDIO_PANEL);
+        a.scaledText(g,"§lCosmetics",left+cosmeticsWidth/2,
+                cosmeticsTop+(headingHeight-8*scale)/2,WHITE,scale);
+        for(int i=0;i<STUDIO_COSMETICS.length;i++){
+            final int choice=i;
+            int top=cosmeticsTop+headingHeight+i*rowHeight;
+            int rowX=left+gap, rowWidth=cosmeticsWidth-gap*2;
+            if(studioHit(rowX,top,rowWidth,rowHeight,()->{
+                if(choice==3)page(Page.EMOTES);else wardrobeSlot(choice+1);
+            }))rect(rowX,top,rowWidth,rowHeight-1,0x555a3140);
+            rect(rowX,top+rowHeight-1,rowWidth,1,0x555f414c);
+            studioLabel(rowX,top,rowWidth,rowHeight,STUDIO_COSMETICS[i],STUDIO_COSMETICS_ICONS[i],scale);
+        }
+
+        int playHeight=Math.max(18,height/10);
+        int bottom=height-Math.max(5,height/34)-hudEdge(safe>>>48,height);
+        int availableWidth=right-left-gap*3;
+        String singleplayer=nativeButtons.containsKey("menu.singleplayer")?"menu.singleplayer":"menu.playdemo";
+        String[] names={labels.getOrDefault(singleplayer,"Singleplayer"),
+                labels.getOrDefault("menu.multiplayer","Multiplayer"),"Browse","Store"};
+        int[] icons={1,7,2,9};
+        Action[] actions={()->playFromStudio(singleplayer),()->playFromStudio("menu.multiplayer"),
+                ()->openManager(true),()->page(Page.STORE)};
+        for(int i=0;i<names.length;i++){
+            int x=left+gap*i+availableWidth*i/names.length;
+            int w=availableWidth*(i+1)/names.length-availableWidth*i/names.length;
+            studioButton(x,bottom-playHeight,w,playHeight,names[i],icons[i],scale,i<2,actions[i]);
+        }
+    }
+
+    private void studioTools(int right,int y,int size,int gap) throws Exception {
+        int step=size+gap, x=right-(a.replay?10:9)*step+gap;
+        studioButton(x,y,size,size,"",0,1,true,()->page(Page.EDIT));x+=step;
+        studioButton(x,y,size,size,"",2,1,false,()->page(Page.MODULES));x+=step;
+        studioButton(x,y,size,size,"",5,1,false,
+                ()->playFromStudio(nativeButtons.containsKey("menu.options")?"menu.options":"options.title"));x+=step;
+        studioButton(x,y,size,size,"",1,1,false,this::openAccounts);x+=step;
+        studioButton(x,y,size,size,"",8,1,false,()->wardrobeSlot(0));x+=step;
+        studioButton(x,y,size,size,"",3,1,false,()->socialAction(0));x+=step;
+        studioButton(x,y,size,size,"",6,1,false,()->new ProcessBuilder("xdg-open",a.directory.toURI().toString()).start());x+=step;
+        studioButton(x,y,size,size,"",3,1,false,
+                ()->a.screen(a.cls("chat").getConstructor(a.cls("screen"),a.cls("optsClass"))
+                        .newInstance(screen,a.get("mc","opts",a.mc))));x+=step;
+        if(a.replay){studioButton(x,y,size,size,"",4,1,false,()->a.replayViewer());x+=step;}
+        studioButton(x,y,size,size,"",10,1,false,()->page(Page.QUIT_GAME));
+    }
+
+    private boolean studioHit(int x,int y,int w,int h,Action action){
+        Hit hit=new Hit(x,y,w,h,action);
+        boolean highlight=hit.at(mx,my)||focus==hits.size();
+        hits.add(hit);
+        return highlight;
+    }
+
+    private void studioFrame(int x,int y,int w,int h,int border,int fill) throws Exception {
+        rect(x+2,y,w-4,h,border);
+        rect(x,y+2,w,h-4,border);
+        rect(x+1,y+1,w-2,h-2,border);
+        rect(x+2,y+2,w-4,h-4,fill);
+    }
+
+    private void studioButton(int x,int y,int w,int h,String name,int icon,int scale,
+                              boolean accent,Action action) throws Exception {
+        boolean highlight=studioHit(x,y,w,h,action);
+        int edge=highlight?0xffff8194:accent?0xffb95061:0xff645a60;
+        int surface=accent?(highlight?0xfaa13549:0xf8752736):(highlight?0xf33a2933:0xf0231e23);
+        studioFrame(x,y,w,h,edge,surface);
+        rect(x+3,y+2,w-6,1,accent?0xffa74759:0xff474047);
+        rect(x+3,y+h-3,w-6,1,accent?0xff521a2a:0xff141115);
+        studioLabel(x,y,w,h,name,icon,scale);
+    }
+
+    private void studioLabel(int x,int y,int w,int h,String name,int icon,int scale) throws Exception {
+        int size=Math.min(Math.max(6,h-4),name.isEmpty()?Math.max(6,h*3/5):Math.max(8,h/3));
+        if(name.isEmpty()){
+            icon(icon,x+(w-size)/2,y+(h-size)/2,size);
+            return;
+        }
+        int inset=Math.max(5,h/5), left=x+inset+size+3, right=x+w-inset;
+        icon(icon,x+inset,y+(h-size)/2,size);
+        int room=Math.max(1,right-left);
+        int textScale=Math.max(1,Math.min(scale,room/Math.max(1,a.width(name))));
+        a.scaledText(g,fit(name,room/textScale),left+room/2,y+(h-8*textScale)/2,WHITE,textScale);
+    }
+
     private void pause()throws Exception{
         String[] keys={"menu.returnToGame","options.title","menu.shareToLan","gui.stats","gui.advancements","menu.disconnect","menu.returnToMenu"};
         List<String> buttons=new ArrayList<>();for(String k:keys)if(nativeButtons.containsKey(k))buttons.add(k);
@@ -330,7 +460,9 @@ public final class GameMenu {
         for(String k:buttons){nativeButton(k,(width-w)/2,y,w,h,-1,false);y+=h+2;}
     }
     private void toolbar()throws Exception{
-        int s=Math.min(24,Math.max(17,height/11)),x=width-5-s,y=5;
+        long safe=hudInsets();
+        int s=Math.min(24,Math.max(17,height/11)),x=width-5-s-hudEdge(safe>>>32,width),
+                y=5+hudEdge(safe>>>16,height);
         button(x,y,s,s,"",0,true,()->page(Page.EDIT));x-=s+3;
         button(x,y,s,s,"",6,false,()->new ProcessBuilder("xdg-open",a.directory.toURI().toString()).start());x-=s+3;
         Object options=nativeButtons.get("menu.options");
@@ -341,7 +473,11 @@ public final class GameMenu {
         button(x,y,s,s,"",3,false,()->a.screen(a.cls("chat").getConstructor(a.cls("screen"),a.cls("optsClass")).newInstance(screen,a.get("mc","opts",a.mc))));x-=s+3;
         button(x,y,s,s,"",2,false,()->page(Page.MODULES));x-=s+3;
         if(a.mods){button(x-s,y,s*2,s,"Browse",-1,false,this::openManager);x-=s*2+3;}
-        if(!title)button(x,y,s,s,"",8,false,()->page(Page.CLOSET));
+        if(!title){
+            button(x,y,s,s,"",8,false,()->wardrobeSlot(0));x-=s+3;
+            int hub=Math.max(68,s*3);
+            button(x+s-hub,y,hub,s,"Discord Hub",-1,false,()->socialAction(0));
+        }
 
     }
     private List<String[]> installed;
@@ -469,12 +605,51 @@ public final class GameMenu {
             wardrobeAction("redeem");
         });
         text(fit(closetStatus,w-12),width/2,y+99,GRAY);
-        button(x+8,y+115,w/2-10,16,"Link account",-1,false,()->page(Page.CLOSET));
+        button(x+8,y+115,w/2-10,16,"Link account",-1,false,()->{slot=0;styleIndex=0;page(Page.ONLINE_CLOSET);});
         button(x+w/2+2,y+115,w/2-10,16,"Back",-1,false,()->page(Page.BASE));
     }
     private void closetMenu()throws Exception{
+        if(slot>2)slot=0;
+        int w=Math.min(width-10,364), h=147, x=(width-w)/2, y=(height-h)/2;
+        int left=Math.max(78,w*33/100), right=x+left+13, available=x+w-right-7;
+        glass(x,y,w,h,238);
+        rect(x+1,y+1,3,h-2,RED);
+        a.scaledText(g,"§lWardrobe",x+w/2,y+9,WHITE,1);
+        String[] categories={"Badge","Skin","Cape"};
+        int cell=(w-15)/3;
+        for(int i=0;i<categories.length;i++){
+            final int tab=i;
+            button(x+7+cell*i,y+25,cell-2,17,categories[i],-1,slot==i,()->slot=tab);
+        }
+        rect(x+7,y+47,left-2,65,0xff512533);
+        rect(x+8,y+48,left-4,63,0xff261823);
+        boolean badge=slot==0;
+        boolean skin=slot==1;
+        String kind=skin?"skin":"cape";
+        boolean saved=!badge&&new File(a.directory,"config/drexclient/"+kind+".png").isFile();
+        icon(badge?0:skin?1:8,x+7+(left-2-24)/2,y+55,24);
+        text(badge?"Drex Mark":saved?"Custom "+kind:"Game default",x+7+(left-2)/2,y+94,WHITE);
+        text(badge?"Always active":skin?"Player skin":"Player cape",right+available/2,y+49,WHITE);
+        if(badge){
+            text("Built into DrexClient",right+available/2,y+67,GRAY);
+            text("No account link required",right+available/2,y+83,GRAY);
+        }else{
+            text(skin?"64 × 64 PNG":"64 × 32 PNG",right+available/2,y+64,GRAY);
+            boolean compatible=a.mods && Arrays.asList("1.21.1","1.21.11").contains(gameVersion());
+            int importSignal=skin?12:13;
+            int resetSignal=skin?14:15;
+            int first=saved?available/2-2:available;
+            button(right,y+80,first,19,saved?"Replace PNG":"Import PNG",-1,true,()->socialAction(importSignal));
+            if(saved)button(right+first+3,y+80,available-first-3,19,"Reset",-1,false,()->socialAction(resetSignal));
+            if(!compatible)text(fit("In-game: Fabric 1.21.1 / 1.21.11",available),right+available/2,y+103,GRAY);
+        }
+        button(x+7,y+118,(w-16)/2,20,"Online collection",-1,false,()->{styleIndex=0;page(Page.ONLINE_CLOSET);});
+        button(x+9+(w-16)/2,y+118,(w-16)/2,20,"Back",-1,false,()->page(Page.BASE));
+    }
+
+    private void onlineClosetMenu()throws Exception{
         int w=Math.min(width-8,332),h=154,x=(width-w)/2,y=(height-h)/2;
-        glass(x,y,w,h,202);rect(x,y,w,2,RED);text("Drex Wardrobe",width/2,y+8,WHITE);
+        glass(x,y,w,h,202);rect(x,y,w,2,RED);text("Online Collection",width/2,y+8,WHITE);
         int n=(w-12)/6;String[] groups={"Badge","Skin","Cape","Wings","Pet","Fist"};
         for(int i=0;i<6;i++){final int k=i;button(x+6+i*n,y+22,n-1,16,groups[i],-1,i==slot,()->{slot=k;styleIndex=0;});}
         String[] options=CosmeticLink.catalog[slot];String selected=options[styleIndex],caption=selected,tier="";
@@ -489,7 +664,8 @@ public final class GameMenu {
             }
             int size=Math.min(78,left-4);
             a.blit(g,tex,x+6+(left-size)/2,y+45,size,size*3/4,0,0,128,96,128,96);
-        }else text(selected.equals("custom")?"Custom PNG":"Unequipped",x+6+left/2,y+68,GRAY);
+        }else if(slot==0 && selected.equals("drex"))icon(0,x+6+(left-24)/2,y+57,24);
+        else text(selected.equals("custom")?"Custom PNG":"Unequipped",x+6+left/2,y+68,GRAY);
         button(right,y+43,w/2-6,18,caption+"  ›",-1,false,()->styleIndex=(styleIndex+1)%options.length);
         text(selected.equals("custom")?(slot==0?"Premium":"Free"):tier,right+(w/2-6)/2,y+66,GRAY);
         int span=w/2-6;
@@ -497,15 +673,17 @@ public final class GameMenu {
         if(slot<=2)button(right+span/2+1,y+82,span/2-1,20,"Upload",-1,false,closetBusy?null:()->wardrobeAction("upload"));
         button(x+6,y+111,w/3-5,18,"Link",-1,false,closetBusy?null:()->wardrobeAction("link"));
         button(x+w/3+2,y+111,w/3-4,18,"Check link",-1,false,closetBusy?null:()->wardrobeAction("claim"));
-        button(x+2*w/3,y+111,w/3-6,18,"Back",-1,false,()->page(Page.BASE));
+        button(x+2*w/3,y+111,w/3-6,18,"Back",-1,false,()->wardrobeSlot(0));
         text(fit(closetStatus,w-12),width/2,y+136,GRAY);
     }
-    private void openManager()throws Exception{
+    private void openManager()throws Exception{openManager(false);}
+    private void openManager(boolean showBrowse)throws Exception{
         if(!a.mods){notice("Mods","A Fabric profile is required.");return;}
         if(liveMods==null)liveMods=new LiveMods(a.loader);
         if(manager==null)manager=new ProfileMods(a.directory,gameVersion(),a.loader);
-        page(Page.MANAGER);confirm="";selected=null;rowOffset=0;browse=false;
-        if(!managerBusy)job(()->"",false);
+        page(Page.MANAGER);confirm="";selected=null;rowOffset=0;browse=showBrowse;
+        if(showBrowse){if(results.isEmpty())lookup();}
+        else if(!managerBusy)job(()->"",false);
     }
     private LiveMods liveMods;
     private String installingTitle="";
@@ -802,17 +980,23 @@ public final class GameMenu {
         text(title,width/2,y+13,WHITE);text(fit(message,w-10),width/2,y+32,GRAY);
         button(width/2-38,y+50,76,19,"Done",-1,true,()->page(page==Page.ACCOUNT?Page.BASE:back));
     }
+    private static final int VAULT_SURFACE=0xf5231923, VAULT_EDGE=0xff583341;
     private void editor() throws Exception {
         boolean guides=hud.enabled("guides",false),snap=hud.enabled("snap",true);
         if(guides){rect(width/2,0,1,height,0x60ffffff);rect(0,height/2,width,1,0x60ffffff);}
         drawHud(true);
-        int cx=width/2,cy=height/2;
-        icon(0,cx-18,cy-42,36);
-        button(cx-66,cy+2,132,23,"Drex Settings",5,true,()->page(Page.MODULES));
-        button(cx-66,cy+29,65,17,"Snap "+(snap?"ON":"OFF"),-1,false,()->toggle("snap",true));
-        button(cx+2,cy+29,64,17,"Guides "+(guides?"ON":"OFF"),-1,false,()->toggle("guides",false));
-        button(width-31,6,25,18,"×",-1,false,this::closeEditor);
-        text("Drag a module to position it",cx,height-12,GRAY);
+        int w=Math.min(width-14,283),x=(width-w)/2,y=Math.max(5,height-52);
+        studioFrame(x,y,w,44,VAULT_EDGE,VAULT_SURFACE);
+        icon(0,x+7,y+7,14);
+        int controlsW=Math.max(48,w/4);
+        text(fit("HUD layout",w-controlsW-41),x+25+(w-controlsW-41)/2,y+10,WHITE);
+        button(x+w-controlsW-5,y+5,controlsW,15,"Done", -1,false,this::closeEditor);
+        int cell=(w-17)/5;
+        button(x+5,y+23,cell,16,"Modules",5,true,()->page(Page.MODULES));
+        button(x+7+cell,y+23,cell,16,snap?"Snap on":"Snap off",-1,snap,()->toggle("snap",true));
+        button(x+9+cell*2,y+23,cell,16,guides?"Guides on":"Guides",-1,guides,()->toggle("guides",false));
+        button(x+11+cell*3,y+23,cell,16,"Guide",-1,false,()->page(Page.GUIDE));
+        button(x+13+cell*4,y+23,cell,16,"Discord",-1,false,()->socialAction(0));
     }
     private void toggle(String key,boolean def)throws IOException{
         hud.set(key,!hud.enabled(key,def));hud.save();
@@ -822,7 +1006,7 @@ public final class GameMenu {
     private boolean option(int i,String key){return hud.enabled(pref(i,key),true);}
     private void glass(int x,int y,int w,int h,int opacity)throws Exception{
         if(w<3||h<3)return;
-        rect(x+1,y,w-2,h,opacity<<24|0x341822);
+        rect(x+1,y,w-2,h,opacity<<24|0x211923);
         rect(x+1,y+1,w-2,(h-2)/2,0x255e414c);
         rect(x+2,y,w-4,1,0x91cd7486);
         rect(x,y+1,1,h-2,0x77794b59);rect(x+w-1,y+1,1,h-2,0x66452e38);
@@ -899,61 +1083,80 @@ public final class GameMenu {
         });
     }
     private void modules()throws Exception{
-        int w=Math.min(width-14,412),h=Math.min(height-10,223),x=(width-w)/2,y=(height-h)/2;
-        glass(x,y,w,h,205);
-        text("Drex Settings",x+43,y+10,WHITE);
-        int bindW=Math.min(74,w/5);
+        int w=Math.min(width-12,454),h=Math.min(height-10,236),x=(width-w)/2,y=(height-h)/2;
+        studioFrame(x,y,w,h,VAULT_EDGE,VAULT_SURFACE);
+        int rail=Math.max(44,Math.min(78,w/5));
+        icon(0,x+6,y+5,14);
+        text(fit("Drex Vault",rail-22),x+(rail+16)/2,y+8,WHITE);
+        int start=x+rail+10,available=x+w-start-6;
+        rect(x+rail+4,y+22,1,h-28,VAULT_EDGE);
+        int bindW=Math.max(40,Math.min(82,available/3));
         String bind=binding?"Press a key…":keyName();
-        button(x+w-bindW-30,y+5,bindW,18,bind,-1,false,()->{bindTarget="key";binding=true;});
-        button(x+w/5,y+5,w/5-2,18,"Map & light",-1,false,()->{navBack=Page.MODULES;page(Page.NAV);});
-        if(prismRenderer==null)prismRenderer=PrismShaders.renderer(a.loader);
-        if(prismRenderer.isEmpty()){
-            rect(x+2*w/5,y+5,w/5-2,18,0xff282629);
-            text(fit("Shaders (unavailable)",w/5-6),x+2*w/5+(w/5-2)/2,y+10,0xff958c90);
-        }else button(x+2*w/5,y+5,w/5-2,18,"Shaders",-1,false,()->{hud.set("prism.enabled",PrismShaders.selected(a.loader,prismRenderer,hud.enabled("prism.enabled",false)));prismStatus="";page(Page.PRISM);});
-        button(x+w-25,y+5,20,18,"×",-1,false,()->page(Page.EDIT));
-        int tabW=Math.min(48,(w-72)/5);
+        text("HUD modules",start+Math.max(28,(available-bindW-24)/2),y+9,WHITE);
+        button(start+available-bindW-23,y+5,bindW,16,bind,-1,false,()->{bindTarget="key";binding=true;});
+        button(start+available-21,y+5,21,16,"×",-1,false,()->page(Page.EDIT));
+        int navHeight=Math.min(20,Math.max(12,(h-34)/7));
         for(int i=0;i<GROUPS.length;i++){
             final int index=i;
-            button(x+6+i*(tabW+1),y+29,tabW,17,GROUPS[i],-1,group==i,()->{group=index;focus=-1;});
+            button(x+5,y+26+i*(navHeight+1),rail-2,navHeight,GROUPS[i],-1,group==i,()->{group=index;focus=-1;});
         }
-        int afterTabs=x+7+4*(tabW+1);
-        int cameraW=Math.max(42,(x+w-afterTabs)/2);
-        button(afterTabs,y+29,cameraW-2,17,"Camera",-1,false,()->page(Page.CAMERA));afterTabs+=cameraW;
-        button(afterTabs,y+29,x+w-6-afterTabs,17,query.isEmpty()?(searching?"Type a name…":"Search"):query,-1,searching,()->searching=!searching);
-        int matches=0;
-        for(int m=0;m<HudModules.NAMES.length;m++)
-            if((group==0||GROUPS[group].equals(HudModules.GROUP[m]))&&HudModules.NAMES[m].toLowerCase(Locale.ROOT).contains(query))matches++;
-        int rows=Math.max(3,(matches+3)/4);
-        int colW=(w-15)/4,cardH=Math.min(54,(h-54-(rows-1)*3)/rows),i=0;
+        int toolsY=y+26+GROUPS.length*(navHeight+1);
+        button(x+5,toolsY,rail-2,navHeight,"Map & light",-1,false,()->{navBack=Page.MODULES;page(Page.NAV);});
+        button(x+5,toolsY+navHeight+1,rail-2,navHeight,"Camera",-1,false,()->page(Page.CAMERA));
+        if(prismRenderer==null)prismRenderer=PrismShaders.renderer(a.loader);
+        if(!prismRenderer.isEmpty())button(x+5,toolsY+2*(navHeight+1),rail-2,navHeight,"Shaders",-1,false,()->{
+            hud.set("prism.enabled",PrismShaders.selected(a.loader,prismRenderer,hud.enabled("prism.enabled",false)));
+            prismStatus="";
+            page(Page.PRISM);
+        });
+        button(start,y+25,available,16,query.isEmpty()?(searching?"Type a module name…":"Search modules"):query,
+                -1,searching,()->searching=!searching);
+        List<Integer> matches=new ArrayList<>();
         for(int m=0;m<HudModules.NAMES.length;m++){
-            String name=HudModules.NAMES[m];
-            if(group!=0&&!GROUPS[group].equals(HudModules.GROUP[m]))continue;
-            if(!name.toLowerCase(Locale.ROOT).contains(query))continue;
-            int bx=x+6+i%4*(colW+1),by=y+51+i/4*(cardH+3);
-            boolean on=hud.enabled(name,m==0);final int index=m;
-            Hit hit=new Hit(bx,by,colW,cardH,()->toggle(name,index==0));boolean hover=hit.at(mx,my)||focus==hits.size();hits.add(hit);
-            hit.secondary=()->{editing=index;page(Page.STYLE);};
-            glass(bx,by,colW,cardH,hover?230:180);
-            int iy=by+Math.max(2,(cardH-22)/2);
-            if(m<12)icon(11+m,bx+5,iy,11);
-            text(fit(name,colW-20),bx+colW/2+6,iy+1,WHITE);
-            int sy=by+cardH-10;
-            rect(bx+7,sy+2,5,3,on?RED:0xff756973);
-            text(on?"On":"Off",bx+25,sy,GRAY);
-            Hit gear=new Hit(bx+colW-21,sy-3,20,13,hit.secondary);gear.secondary=hit.secondary;hits.add(gear);
-            text("•••",bx+colW-11,sy-1,WHITE);i++;
+            if((group==0||GROUPS[group].equals(HudModules.GROUP[m]))&&HudModules.NAMES[m].toLowerCase(Locale.ROOT).contains(query))
+                matches.add(m);
+        }
+        if(matches.isEmpty()){text("No matching modules",start+available/2,y+61,GRAY);return;}
+        int columns=available>=220?4:3;
+        int rows=(matches.size()+columns-1)/columns;
+        int colW=(available-(columns-1)*3)/columns;
+        int cardH=Math.min(46,(h-48-(rows-1)*3)/rows);
+        for(int i=0;i<matches.size();i++){
+            int index=matches.get(i);
+            String name=HudModules.NAMES[index];
+            int bx=start+i%columns*(colW+3),by=y+44+i/columns*(cardH+3);
+            boolean on=hud.enabled(name,index==0);
+            Action details=()->{editing=index;page(Page.STYLE);};
+            Hit hit=new Hit(bx,by,colW,cardH,()->toggle(name,index==0));
+            boolean hover=hit.at(mx,my)||focus==hits.size();
+            hit.secondary=details;hits.add(hit);
+            studioFrame(bx,by,colW,cardH,hover?0xffff7a91:on?0xffae4058:VAULT_EDGE,on?0xff40222f:0xff211923);
+            text(fit(name,colW-7),bx+colW/2,by+4,WHITE);
+            int footer=by+cardH-10;
+            rect(bx+5,footer+2,3,3,on?RED:GRAY);
+            text(on?"On":"Off",bx+18,footer,GRAY);
+            Hit gear=new Hit(bx+colW-19,footer-2,18,12,details);
+            gear.secondary=details;hits.add(gear);
+            text("•••",bx+colW-10,footer,WHITE);
         }
     }
     private void drawHud(boolean editor)throws Exception{
+        int mobile=mobileCommands();
+        if((mobile&1)!=0)toggle("Waypoint labels",true);
+        if((mobile&6)!=0 && a.current()==null){
+            atlas.update(false);
+            Object carrier=a.cls("pause").getConstructor(boolean.class).newInstance(true);
+            a.screen(carrier);screen=carrier;firstChild=null;fromWorld=true;page((mobile&4)!=0?Page.GUIDE:Page.PLACES);
+        }
         try { hud.update(a); }
         catch (ReflectiveOperationException | LinkageError e) {
             if (!hudError) { e.printStackTrace(); hudError=true; }
         }
-        if(!atlasError)try{
-            atlas.update(!editor);
+        if(System.nanoTime()>=retryAtlasAt)try{
+            atlas.update(false);
             if(editor||atlas.world!=null)drawNavigationHud(editor);
-        }catch(Exception e){e.printStackTrace();atlasError=true;}
+            if(!editor && atlas.world!=null && hud.enabled("Minimap",true))atlas.update(true);
+        }catch(Exception e){e.printStackTrace();retryAtlasAt=System.nanoTime()+2000000000L;}
         long insets = hudInsets();
         int left = hudEdge(insets, width), right = hudEdge(insets >>> 32, width);
         int top = hudEdge(insets >>> 16, height), bottom = hudEdge(insets >>> 48, height);
@@ -1079,6 +1282,12 @@ public final class GameMenu {
         double yaw=Math.toRadians((float)a.call(cam,"cameraYaw")),pitch=Math.toRadians((float)a.call(cam,"cameraPitch"));
         int fov=(Integer)a.call(a.call(a.get("mc","opts",a.mc),"fovOpt"),"optValue");
         double scale=height*.5/Math.tan(Math.toRadians(fov*.5));
+        int cols=Math.max(1,(width+7)/8),rows=Math.max(1,(height+7)/8);
+        BitSet occupied=new BitSet(cols*rows);
+        sight.nextFrame();
+        boolean through=hud.enabled("waypointThrough",true);
+        Object player=a.get("mc","player",a.mc);
+        double px=(double)a.call(player,"px"),py=(double)a.call(player,"py"),pz=(double)a.call(player,"pz");
         for(WorldAtlas.Place p:atlas.places){
             double dx=p.x+.5-cx,dz=p.z+.5-cz,dy=p.y==Integer.MIN_VALUE?0:p.y+1.0-cy;
             double ahead=dz*Math.cos(yaw)-dx*Math.sin(yaw),depth=ahead*Math.cos(pitch)-dy*Math.sin(pitch);
@@ -1086,9 +1295,28 @@ public final class GameMenu {
             double x=width*.5-scale*(dx*Math.cos(yaw)+dz*Math.sin(yaw))/depth;
             double y=height*.5-scale*(dy*Math.cos(pitch)+ahead*Math.sin(pitch))/depth;
             if(x<0||x>=width||y<0||y>=height)continue;
-            String name=fit(p.name,width/3),meters=Math.round(Math.sqrt(dx*dx+dy*dy+dz*dz))+" m";
+            if(!through&&!sight.visible(a,atlas.world,player,pos,p,cx,cy,cz,dx,dy,dz))continue;
+            double ax=p.x-px,ay=p.y==Integer.MIN_VALUE?0:p.y-py,az=p.z-pz;
+            String name=fit(p.name,width/3),meters=Math.round(Math.sqrt(ax*ax+ay*ay+az*az))+" m";
             int extra=p.icon.isEmpty()?0:18,w=Math.max(a.width(name),a.width(meters))+extra+8;
             int l=Math.max(0,Math.min(width-w,(int)x-w/2)),t=Math.max(0,Math.min(height-25,(int)y-26));
+            int row=t/8, col=l/8, span=Math.min(cols-col,(w+14)/8);
+            int rowCount=Math.min(4,rows);
+            boolean fits=false;
+            for(int trial=0;trial<rows;trial++){
+                int candidate=row+(trial%2==0?trial/2:-(trial+1)/2);
+                if(candidate<0||candidate+rowCount>rows||candidate*8+24>height)continue;
+                fits=true;
+                for(int k=0;k<rowCount;k++){
+                    int start=(candidate+k)*cols+col,used=occupied.nextSetBit(start);
+                    if(used>=start&&used<start+span){fits=false;break;}
+                }
+                if(fits){
+                    for(int k=0;k<rowCount;k++){int start=(candidate+k)*cols+col;occupied.set(start,start+span);}
+                    t=candidate*8;break;
+                }
+            }
+            if(!fits)continue;
             rect(l,t,w,24,0xc716161a);rect(l,t,2,24,WorldAtlas.COLORS[p.color]);
             a.itemIcon(g,p.icon,l+3,t+4);int mid=l+(w+extra)/2;
             text(name,mid,t+3,WHITE);text(meters,mid,t+14,WorldAtlas.COLORS[p.color]);
@@ -1103,7 +1331,7 @@ public final class GameMenu {
             button(x+6+i*(w-12)/3,y+29,(w-15)/3,24,n+(on?" ✓":""),-1,on,()->toggle(n,def));}
         boolean round=hud.enabled("mapCircle",false);
         button(x+6,y+165,w/2-9,20,round?"Shape: Circle":"Shape: Square",-1,false,()->toggle("mapCircle",false));
-        button(x+w/2,y+165,w/2-6,20,"Drex badges: ON",-1,true,null);
+        button(x+w/2,y+165,w/2-6,20,"Through blocks: "+(hud.enabled("waypointThrough",true)?"On":"Off"),-1,false,()->toggle("waypointThrough",true));
         int sz=hud.number("mapSize",58);
         button(x+6,y+141,27,20,"−",-1,false,sz>36?()->{hud.set("mapSize",Math.max(36,sz-10));hud.save();}:null);
         text("Minimap "+sz,x+76,y+147,WHITE);
@@ -1218,6 +1446,86 @@ public final class GameMenu {
         button(l+w-82,t+h-24,74,18,"World map",-1,false,()->{mapX=atlas.x;mapZ=atlas.z;page(Page.MAP);});
     }
 
+    private final Set<Integer> usedKeys=new HashSet<>();
+    private void readUsedKeys(){
+        File options=new File(a.directory,"options.txt");
+        if(!options.isFile())return;
+        try(BufferedReader r=new BufferedReader(new FileReader(options))){
+            for(String line;(line=r.readLine())!=null;){
+                int i=line.indexOf(":key.keyboard.");
+                if(!line.startsWith("key_")||i<0)continue;
+                String key=line.substring(i+14).toUpperCase(Locale.ROOT);
+                if(key.length()==1)usedKeys.add((int)key.charAt(0));
+                else if(key.matches("F[0-9]{1,2}"))usedKeys.add(289+Integer.parseInt(key.substring(1)));
+            }
+        }catch(IOException ignored){}
+    }
+    private int bound(DrexBinding b){
+        int def=b.initial;
+        if(b.ordinal()>=DrexBinding.HUB.ordinal() && usedKeys.contains(def))def=0;
+        return hud.number(b.key,def);
+    }
+    private int talkHeld=-1,chapter,guideOffset,bindOffset;
+    private long turned;
+    private boolean guideSearching;
+    private String guideFilter="";
+    private static final String[] chapters={"Getting Started","DrexClient Features","Complete Keybind Guide","Mobile Controls","Waypoints","Discord Integration","Voice Chat","Gaming Parties","Cosmetics","Shaders","Mod Manager","Performance Settings","Troubleshooting"};
+    private static final String[][] pages={
+        {"Select your player in Player Studio.","Use Singleplayer or Multiplayer to play."},
+        {"Open Drex Settings for HUD modules.","Right-click a module to configure it."},
+        {},
+        {"Open DrexClient Configurations in game.","Edit your layout to add a keyboard button.","Select the same key shown in this guide."},
+        {"Add a place while inside the world.","The map and markers use this dimension.","Map & light controls label visibility."},
+        {"Open Discord Hub and authorize Discord.","Rich Presence lives in Drex Settings."},
+        {"Join a party, then open Voice chat.","Allow microphone access to join a call.","Choose voice activity or hold-to-talk."},
+        {"Create a party or enter a party code.","Invite a friend from their Friends entry."},
+        {"Open Cosmetics in Player Studio.","Select an owned item to equip it."},
+        {"Open Shaders in Drex Settings.","Choose a supported renderer and preset."},
+        {"Open Browse to find content.","Installed shows your current profile."},
+        {"Enable FPS and Memory in Drex Settings.","Reduce render distance in video settings."},
+        {"Use View full logs after a game crash.","Share the log and affected profile."}
+    };
+    private void turn(int c){chapter=c;turned=System.nanoTime();bindOffset=0;}
+    private static String keyLabel(int n){
+        if(n==0)return "Unassigned";if(n==344)return "Right Shift";
+        if(n>=290&&n<=314)return "F"+(n-289);if(n>=32&&n<=126)return ""+(char)n;return "Key "+n;
+    }
+    private void guide()throws Exception{
+        int w=Math.min(width-8,430),h=Math.min(height-8,219),l=(width-w)/2,t=(height-h)/2,rail=w/3;
+        glass(l,t,w,h,231);text("DrexGuide",l+rail/2,t+8,WHITE);
+        button(l+5,t+23,rail-9,18,guideSearching?"Type…":guideFilter.isEmpty()?"Search chapters":guideFilter,-1,false,()->{guideSearching=true;guideFilter="";guideOffset=0;});
+        List<Integer> list=new ArrayList<>();for(int i=0;i<chapters.length;i++)if(chapters[i].toLowerCase(Locale.ROOT).contains(guideFilter))list.add(i);
+        int rows=Math.max(1,(h-73)/20);guideOffset=Math.max(0,Math.min(guideOffset,list.size()-rows));
+        for(int i=0;i<rows&&guideOffset+i<list.size();i++){int c=list.get(guideOffset+i);button(l+4,t+45+i*20,rail-7,18,chapters[c],-1,c==chapter,()->turn(c));}
+        button(l+4,t+h-22,rail/2-5,17,"↑",-1,false,guideOffset>0?()->guideOffset-=rows:null);
+        button(l+rail/2,t+h-22,rail/2-4,17,"↓",-1,false,guideOffset+rows<list.size()?()->guideOffset+=rows:null);
+        int x=l+rail+4,cw=w-rail-9,shift=(int)Math.max(0,6-(System.nanoTime()-turned)/22000000L);x+=shift;cw-=shift;
+        rect(x,t+4,cw,h-8,0xff30282a);text(fit(chapters[chapter],cw-27),x+cw/2,t+12,WHITE);
+        button(l+w-20,t+4,16,16,"×",-1,false,()->page(Page.EDIT));
+        if(chapter==2){
+            DrexBinding b=DrexBinding.all[bindOffset];int code=bound(b);
+            text(fit(b.title,cw-8),x+cw/2,t+40,WHITE);
+            text(fit(b.help,cw-8),x+cw/2,t+57,GRAY);
+            String state=b==DrexBinding.MODS&&!a.mods?"Unavailable in profile":code==0?"Shortcut unassigned":"Shortcut enabled";
+            text(state,x+cw/2,t+74,GRAY);
+            button(x+5,t+91,cw-10,20,binding?"Press a key…":keyLabel(code),-1,true,()->{bindTarget=b.key;binding=true;});
+            text(fit("Tap to rebind · Backspace clears",cw-6),x+cw/2,t+119,GRAY);
+            button(x+4,t+h-28,cw/2-6,20,"Previous",-1,false,bindOffset>0?()->bindOffset--:null);
+            button(x+cw/2,t+h-28,cw/2-4,20,"Next",-1,false,bindOffset+1<DrexBinding.all.length?()->bindOffset++:null);
+        }else{
+            int y=t+45;
+            for(String sentence:pages[chapter]){
+                String line="";
+                for(String word:sentence.split(" ")){String next=line.isEmpty()?word:line+" "+word;if(a.width(next)>cw-12&&!line.isEmpty()){text(line,x+cw/2,y,WHITE);y+=12;line=word;}else line=next;}
+                text(line,x+cw/2,y,WHITE);y+=17;
+            }
+            button(x+5,t+h-27,cw-10,19,"Open settings",-1,false,()->{
+                if(chapter==4){navBack=Page.GUIDE;page(Page.NAV);}
+                else if(chapter>=5&&chapter<=7)socialAction(chapter==5?0:chapter==6?9:8);
+                else if(chapter==8)page(Page.CLOSET);else if(chapter==10)openManager();else page(Page.MODULES);
+            });
+        }
+    }
     private String keyName(){
         int code=hud.number("key",344);
         if(code>=65&&code<=90||code>=48&&code<=57)return "Key: "+(char)code;
@@ -1229,6 +1537,7 @@ public final class GameMenu {
         if(fromWorld){fromWorld=false;a.screen(null);}
     }
     private boolean keyboard(int code,int action)throws Exception{
+        if(action==0 && talkHeld==code){talkHeld=-1;socialAction(4);return true;}
         if(action==0 && openingPlaceKey==code)openingPlaceKey=-1;
         if(action==0 && consumedCode==code){consumedCode=-1;return true;}
         Object active=a.current();
@@ -1236,6 +1545,13 @@ public final class GameMenu {
         if(active==null && cameraLoaded && DrexCamera.input(a,hud,code,action))return true;
         if(action==2)return consumedCode==code;
         if(action!=1)return false;
+        if(here && page==Page.GUIDE && guideSearching){
+            if(code==256||code==257)guideSearching=false;
+            else if(code==259 && !guideFilter.isEmpty())guideFilter=guideFilter.substring(0,guideFilter.length()-1);
+            else if(code>=65&&code<=90 && guideFilter.length()<40)guideFilter+=(char)(code+32);
+            else if(code==32)guideFilter+=" ";
+            consumedCode=code;return true;
+        }
         if(searching && here && code!=hud.number("key",344)){
             if(code==256 || code==257){searching=false;if(code==256)query="";}
             else if(code==259){if(!query.isEmpty())query=query.substring(0,query.length()-1);}
@@ -1251,20 +1567,37 @@ public final class GameMenu {
         if(binding&&here){
             consumedCode=code;
             if(code!=256 && code>0){
-                String[] binds={"key","mapKey","placesKey","placeKey"};int[] defaults={344,77,88,66};
                 boolean used=false;
-                for(int i=0;i<binds.length;i++)if(!binds[i].equals(bindTarget)&&code==hud.number(binds[i],defaults[i]))used=true;
-                if(!used){hud.set(bindTarget,code);hud.save();editorBinding(hud.number("key",344));}
+                for(DrexBinding b:DrexBinding.all)if(!b.key.equals(bindTarget)&&code==bound(b))used=true;
+                if(code==259){hud.set(bindTarget,0);hud.save();}
+                else if(!used && !usedKeys.contains(code) && code!=90 && code!=67){hud.set(bindTarget,code);hud.save();}
+                editorBinding(bound(DrexBinding.SETTINGS));
             }
             binding=false;return true;
         }
-        if(code==71 && ((active==null && a.get("mc","world",a.mc)!=null)||here && page==Page.EMOTES)){
+        if(active==null && code>0){
+            for(DrexBinding b:DrexBinding.all){
+                if(b.ordinal()<DrexBinding.HUB.ordinal()||code!=bound(b))continue;
+                if(b==DrexBinding.GUIDE){
+                    Object carrier=a.cls("pause").getConstructor(boolean.class).newInstance(true);
+                    a.screen(carrier);screen=carrier;firstChild=null;fromWorld=true;page(Page.GUIDE);
+                }else if(b==DrexBinding.VISIBLE)toggle("Waypoint labels",true);
+                else{
+                    int signal=b.ordinal()-DrexBinding.HUB.ordinal();
+                    if(b==DrexBinding.TALK)talkHeld=code;
+                    if(signal>3)signal++;
+                    socialAction(signal);
+                }
+                consumedCode=code;return true;
+            }
+        }
+        if(code==bound(DrexBinding.EMOTE) && ((active==null && a.get("mc","world",a.mc)!=null)||here && page==Page.EMOTES)){
             if(here)closeEditor();
             else {Object carrier=a.cls("pause").getConstructor(boolean.class).newInstance(true);a.screen(carrier);
                 screen=carrier;firstChild=null;fromWorld=true;closetStatus="";page(Page.EMOTES);}
             consumedCode=code;return true;
         }
-        if(a.mods && code==72 && (active==null || here && (page==Page.BASE || page==Page.MANAGER))){
+        if(a.mods && code==bound(DrexBinding.MODS) && (active==null || here && (page==Page.BASE || page==Page.MANAGER))){
             if(here && page==Page.MANAGER)closeEditor();
             else{
                 if(active==null){
@@ -1304,10 +1637,12 @@ public final class GameMenu {
         if(!here)return false;
         if(code==256){
             if(page==Page.BASE)return false;
-            if(page==Page.ICONS)page(Page.PLACE);
+            if(page==Page.GUIDE)page(Page.EDIT);
+            else if(page==Page.ICONS)page(Page.PLACE);
             else if(page==Page.PLACE)page(placeBack);
             else if(page==Page.NAV)page(navBack);
-            else if(page==Page.CLOSET||page==Page.STORE)page(Page.BASE);
+            else if(page==Page.ONLINE_CLOSET)wardrobeSlot(0);
+            else if((title&&page==Page.EMOTES)||page==Page.CLOSET||page==Page.STORE)page(Page.BASE);
             else if(page==Page.PRISM||page==Page.CAMERA||page==Page.STYLE)page(Page.MODULES);
             else if(page==Page.MODULES)page(Page.EDIT);
             else if(page==Page.NOTICE)page(back);

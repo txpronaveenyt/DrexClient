@@ -1,10 +1,162 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Drex Admin</title><link rel="stylesheet" href="/static/panel.css">
-<body class="desk"><aside><b>DREX / ADMIN</b><nav><a href="#overview">Overview</a>{% if staff %}<a href="#keys">Generate key</a><a href="#people">Add user</a>{% if is_owner %}<a href="#roles">Admin access</a>{% endif %}<a href="#members">Members</a><a href="#history">Key history</a>{% endif %}<a href="/">Wardrobe</a></nav></aside><main id="overview">
-{% macro csrf() %}<input type="hidden" name="csrf" value="{{session.csrf}}">{% endmacro %}
-<h1>Access desk</h1>{% if not staff %}<article><h3>Staff access</h3><p>Sign in with an authorized Discord account to manage users and Premium keys.</p><a class="primary" href="/login?next=admin">Discord sign-in</a></article>{% else %}<div class="grid"><article id="keys"><h3>Premium keys</h3><p>Each key unlocks Premium for one Discord account.</p>
-{% if generated %}<label>Copy this key now<input readonly value="{{generated}}" aria-label="New key"></label>{% endif %}
-<form action="/admin/key" method="post">{{csrf()}}<label>Premium duration<select name="days">{% for n in [30,7,1,90,365,0] %}<option value="{{n}}">{{(n|string)+' days' if n else 'Lifetime'}}</option>{% endfor %}</select></label><label>Redeem within<select name="valid">{% for n in [7,1,30,90,0] %}<option value="{{n}}">{{(n|string)+' days' if n else 'No deadline'}}</option>{% endfor %}</select></label><button>Generate key</button></form></article>
-<article id="people"><h3>Add user</h3><form action="/admin/member" method="post">{{csrf()}}<label>Discord user ID<input name="discord_id" required inputmode="numeric"></label><button>Add user</button></form></article>
-{% if is_owner %}<article id="roles"><h3>Admin access</h3><form method="post" action="/admin/role">{{csrf()}}<label>Discord user ID<input name="discord_id" required inputmode="numeric"></label><button name="action" value="add">Add admin</button><button name="action" value="remove">Remove admin</button></form></article>{% endif %}
-</div><h2 id="members">Recent users</h2><article>{% for m in members %}<p>{{m.id}} · {{'Owner' if m.id==owner_id else 'Admin' if m.admin else 'User'}}{% if m.premium %} · Premium{% endif %}</p>{% endfor %}</article>
-<h2 id="history">Recent keys</h2><article>{% for k in keys %}<p>•••• {{k.suffix}} · {{(k.days|string)+' days' if k.days else 'Lifetime'}}{% if k.deadline %} · Redeem by {{k.deadline}} UTC{% endif %} · {{'Redeemed by '+k.redeemed_by if k.redeemed_by else 'Available'}}</p>{% else %}No keys issued yet.{% endfor %}</article>{% endif %}</main></body></html>
+{% extends "panel_base.html" %}
+{% block title %}DrexClient Admin{% endblock %}
+{% macro activity_table(log) %}
+{% if log %}
+<div class="table-wrap"><table>
+    <thead><tr><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Staff ID</th><th scope="col">Time</th></tr></thead>
+    <tbody>{% for row in log %}<tr><td><strong>{{ row.action }}</strong></td><td><code>{{ row.target }}</code></td><td><code>{{ row.actor }}</code></td><td>{{ row.created|utc_date }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="empty-copy">Staff actions will appear here after the first change.</p>{% endif %}
+{% endmacro %}
+{% macro plan_badge(plan) %}<span class="chip {{ 'good' if plan!='Free' else '' }}">{{ plan }}</span>{% endmacro %}
+{% macro duration_options() %}{% for n in (30,7,1,90,365,0) %}<option value="{{ n }}">{{ (n|string)+' days' if n else 'Lifetime' }}</option>{% endfor %}{% endmacro %}
+{% block content %}
+{% if not staff %}
+<header class="panel-bar"><div class="site-frame">
+    <a class="brand" href="/"><img src="/static/mark.png" alt="" width="34" height="34"><strong>DREX<span>CLIENT</span></strong></a>
+    <a class="button quiet small" href="/">Wardrobe ↗</a>
+</div></header>
+<main class="site-frame wardrobe-main">
+    <section class="glass welcome">
+        <div class="welcome-copy">
+            <p class="eyebrow">STAFF PANEL</p>
+            <h1>{{ 'Staff access required.' if session.owner else 'DrexClient Admin.' }}</h1>
+            <p>Sign in with an authorized Discord account to manage linked profiles and Premium access.</p>
+            <div class="inline-actions"><a class="button primary" href="/login?next=admin">{{ 'Switch Discord account' if session.owner else 'Sign in with Discord' }} ↗</a>{% if session.owner %}{{ logout_button() }}{% endif %}</div>
+        </div>
+        <img src="/static/drex-hero.webp" alt="" width="720" height="480">
+    </section>
+</main>
+{% else %}
+<div class="desk">
+    <aside class="desk-rail">
+        <a class="brand rail-brand" href="/admin"><img src="/static/mark.png" alt="" width="36" height="36"><strong>DREX<span>CLIENT</span></strong></a>
+        <p class="rail-label">ADMIN</p>
+        {% set tabs=[('overview','▦','Overview'),('accounts','◉','Accounts'),('keys','◇','Premium keys'),('integrations','↔','Integrations'),('activity','≋','Activity')] + ([('access','⚙','Staff access')] if is_owner else []) %}
+        <nav class="rail-links" aria-label="Administration">
+            {% for slug,icon,label in tabs %}
+            <a href="{{ url_for('admin_home',tab=slug) }}" {% if tab==slug %}aria-current="page"{% endif %}><span aria-hidden="true">{{ icon }}</span>{{ label }}</a>
+            {% endfor %}
+        </nav>
+        <nav class="rail-bottom" aria-label="Website and Wardrobe"><a href="/">Wardrobe ↗</a><a href="{{ site }}/">Main website ↗</a></nav>
+    </aside>
+    <main class="desk-main">
+        <header class="desk-header"><span>DrexClient <span class="muted">/ Admin</span></span><div class="inline-actions"><span class="chip {{ 'good' if is_owner else '' }}">{{ 'Owner' if is_owner else 'Staff' }}</span>{{ logout_button() }}</div></header>
+        <div class="desk-content">
+        {% for category,message in get_flashed_messages(with_categories=true) %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+        {% if tab=="overview" %}
+            <div class="page-heading"><div><h1>Overview</h1><p class="muted">Account links, Premium access, and staff activity.</p></div><a class="button primary" href="{{ url_for('admin_home',tab='keys') }}">Create Premium key ＋</a></div>
+            <div class="stat-grid">
+                <a class="glass stat" href="{{ url_for('admin_home',tab='accounts') }}"><span>Total accounts</span><strong>{{ totals.accounts }}</strong><small>Discord accounts in the directory</small></a>
+                <a class="glass stat stat-accent" href="{{ url_for('admin_home',tab='accounts',scope='premium') }}"><span>Active Premium</span><strong>{{ totals.premium }}</strong><small>{{ totals.lifetime }} lifetime · {{ totals.timed }} timed</small></a>
+                <a class="glass stat" href="{{ url_for('admin_home',tab='accounts',scope='linked') }}"><span>Linked accounts</span><strong>{{ totals.linked }}</strong><small>{{ totals.profiles }} verified game profiles</small></a>
+                <a class="glass stat" href="{{ url_for('admin_home',tab='keys') }}"><span>Available keys</span><strong>{{ totals.available }}</strong><small>Unused and within deadline</small></a>
+            </div>
+            <div class="overview-grid">
+                <section class="glass panel-card"><div class="card-heading"><h2>Account breakdown</h2></div>
+                    <div class="metrics">
+                        {% for label,value in [('Linked accounts',totals.linked),('Lifetime Premium',totals.lifetime),('Timed Premium',totals.timed)] %}
+                        <div class="metric"><label for="metric-{{ loop.index }}">{{ label }} <strong>{{ value }}</strong></label><progress id="metric-{{ loop.index }}" value="{{ value }}" max="{{ totals.accounts or 1 }}"></progress></div>
+                        {% endfor %}
+                    </div>
+                </section>
+                <section class="glass panel-card"><div class="card-heading"><h2>Quick actions</h2></div><div class="action-list">
+                    <a href="{{ url_for('admin_home',tab='accounts') }}">Find and manage accounts <span>↗</span></a>
+                    <a href="{{ url_for('admin_home',tab='accounts') }}#register">Register a Discord ID <span>↗</span></a>
+                    <a href="{{ url_for('admin_home',tab='keys') }}#key-history">View key history <span>↗</span></a>
+                </div></section>
+            </div>
+            <section class="glass data-card"><div class="card-heading"><h2>Recent staff activity</h2><a class="button quiet small" href="{{ url_for('admin_home',tab='activity') }}">View activity</a></div>{{ activity_table(activity) }}</section>
+        {% elif tab=="accounts" %}
+            <div class="page-heading"><div><h1>Accounts</h1><p class="muted">Find Discord accounts and see their linked game profiles.</p></div><a class="button quiet" href="#register">Register account ＋</a></div>
+            {% if details %}
+            <section class="glass panel-card account-detail">
+                <div class="card-heading"><div><h2>Account details</h2><code id="selected-account">{{ details.id }}</code></div>{{ plan_badge(details.plan) }}</div>
+                {% if details.plan=="Timed" %}<p class="muted">Expires {{ details.expires|utc_date }}</p>{% endif %}
+                <div class="profile-list">
+                    {% for p in profiles %}
+                    <div><strong>{{ 'Ely.by' if p.id.startswith('ely-') else 'Microsoft' if p.id.startswith('microsoft-') else 'Game profile' }}</strong>
+                        <code>{{ p.id.partition('-')[2] or p.id }}</code><small>{{ p.devices }} linked {{ 'device' if p.devices==1 else 'devices' }}</small></div>
+                    {% else %}<p class="muted">No game profiles linked.</p>{% endfor %}
+                </div>
+                {% if is_owner %}
+                <div class="inline-actions">
+                    {% if details.plan!="Lifetime" %}<form class="inline-form" method="post" action="/admin/premium">
+                        {{ token() }}<input type="hidden" name="discord_id" value="{{ details.id }}"><label><span class="sr-only">Premium duration</span><select name="days">{{ duration_options() }}</select></label>
+                        <button class="button primary" name="action" value="grant">{{ 'Extend Premium' if details.plan=='Timed' else 'Grant Premium' }}</button>
+                    </form>{% endif %}
+                    {% if details.plan!="Free" %}<form method="post" action="/admin/premium" data-confirm="Revoke Premium for this Discord account?">
+                        {{ token() }}<input type="hidden" name="discord_id" value="{{ details.id }}"><button class="button danger" name="action" value="revoke">Revoke Premium</button>
+                    </form>{% endif %}
+                    <button class="button quiet" type="button" data-copy="selected-account">Copy Discord ID</button>
+                </div>
+                {% endif %}
+            </section>
+            {% endif %}
+            <section class="glass data-card">
+                <form class="directory-filter" action="/admin"><input type="hidden" name="tab" value="accounts">
+                    <label>Search<input name="q" value="{{ query }}" placeholder="Discord ID or profile UUID" maxlength="65"></label>
+                    <label>Status<select name="scope">{% for k,t in [('all','All accounts'),('premium','Premium'),('free','Free'),('linked','Linked'),('unlinked','Unlinked')] %}
+                        <option value="{{ k }}" {% if k==scope %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+                    <button class="button quiet" type="submit">Search</button>
+                </form>
+                <div class="table-wrap"><table><thead><tr><th scope="col">Discord account</th><th scope="col">Role</th><th scope="col">Plan</th><th scope="col">Game profiles</th><th scope="col">Details</th></tr></thead>
+                    <tbody>{% for m in members %}<tr><td><code>{{ m.id }}</code></td><td>{{ 'Owner' if m.id==owner_id else 'Admin' if m.admin else 'Member' }}</td><td>{{ plan_badge(m.plan) }}</td><td>{{ m.profiles }}</td><td><a class="table-action" href="{{ url_for('admin_home',tab='accounts',member=m.id,q=query,scope=scope,page=page) }}" aria-label="Open account {{ m.id }}">Open ↗</a></td></tr>
+                    {% else %}<tr><td colspan="5" class="muted">No accounts match this search.</td></tr>{% endfor %}</tbody>
+                </table></div>
+                <div class="pages"><span>Page {{ page }}</span>{% if page>1 %}<a class="button quiet small" href="{{ url_for('admin_home',tab='accounts',q=query,scope=scope,page=page-1) }}">Previous</a>{% endif %}
+                    {% if has_more %}<a class="button quiet small" href="{{ url_for('admin_home',tab='accounts',q=query,scope=scope,page=page+1) }}">Next</a>{% endif %}</div>
+            </section>
+            <section id="register" class="glass panel-card"><div class="card-heading"><h2>Register account</h2></div>
+                <form class="inline-form" method="post" action="/admin/member">{{ token() }}<label>Discord user ID<input name="discord_id" inputmode="numeric" pattern="[1-9][0-9]{16,19}" maxlength="20" required placeholder="Enter the Discord user ID"></label><button class="button primary" type="submit">Register account</button></form>
+            </section>
+        {% elif tab=="keys" %}
+            <div class="page-heading"><div><h1>Premium keys</h1><p class="muted">Issue single-use keys and track their redemption status.</p></div></div>
+            <section class="glass panel-card">
+                <div class="card-heading"><h2>Generate a key</h2></div>
+                {% if generated %}
+                <div class="notice"><label>Copy the key now. Only its suffix is kept in the dashboard.<span class="inline-form"><input readonly id="new-premium-key" value="{{ generated }}"><button class="button quiet" type="button" data-copy="new-premium-key">Copy key</button></span></label></div>
+                {% endif %}
+                <form class="inline-form" method="post" action="/admin/key">
+                    {{ token() }}<label>Premium duration<select name="days">{{ duration_options() }}</select></label>
+                    <label>Redeem within<select name="valid">{% for n in (7,1,30,90,0) %}<option value="{{ n }}">{{ (n|string)+' days' if n else 'No deadline' }}</option>{% endfor %}</select></label>
+                    <button class="button primary" type="submit">Generate key ＋</button>
+                </form>
+            </section>
+            <section id="key-history" class="glass data-card">
+                <div class="card-heading"><h2>Recent keys</h2></div>
+                <div class="table-wrap"><table><thead><tr><th scope="col">Key suffix</th><th scope="col">Duration</th><th scope="col">Redeem by</th><th scope="col">Status</th><th scope="col">Redeemed by</th><th scope="col">Action</th></tr></thead>
+                <tbody>{% for k in keys %}<tr><td><code>•••• {{ k.suffix }}</code></td><td>{{ (k.days|string)+' days' if k.days else 'Lifetime' }}</td><td>{{ k.deadline|utc_date }}</td>
+                    <td><span class="chip {{ 'good' if k.status=='Available' else 'bad' if k.status=='Revoked' else '' }}">{{ k.status }}</span></td>
+                    <td>{% if k.redeemed_by %}<a class="table-action" href="{{ url_for('admin_home',tab='accounts',member=k.redeemed_by) }}">{{ k.redeemed_by }}</a>{% else %}—{% endif %}</td>
+                    <td>{% if k.status=='Available' and (is_owner or k.issuer==session.owner) %}<form method="post" action="/admin/key/revoke" data-confirm="Revoke this unused Premium key?">
+                        {{ token() }}<input type="hidden" name="key_id" value="{{ k.id }}"><button class="button danger small" type="submit">Revoke</button>
+                    </form>{% else %}—{% endif %}</td></tr>
+                    {% else %}<tr><td colspan="6" class="muted">No keys issued yet.</td></tr>{% endfor %}</tbody>
+                </table></div>
+            </section>
+        {% elif tab=="integrations" %}
+            {% include "partner_servers.html" %}
+        {% elif tab=="activity" %}
+            <div class="page-heading"><div><h1>Staff activity</h1><p class="muted">Latest 100 changes to accounts, Premium keys, and staff access.</p></div></div>
+            <section class="glass data-card">{{ activity_table(activity) }}</section>
+        {% else %}
+            <div class="page-heading"><div><h1>Staff access</h1><p class="muted">Manage the Discord accounts that can access this dashboard.</p></div></div>
+            <section class="glass panel-card">
+                <div class="card-heading"><h2>Add an admin</h2></div>
+                <form class="inline-form" method="post" action="/admin/role">{{ token() }}<label>Discord user ID<input name="discord_id" inputmode="numeric" pattern="[1-9][0-9]{16,19}" maxlength="20" required></label><button class="button primary" name="action" value="add">Add admin</button></form>
+            </section>
+            <section class="glass data-card"><div class="card-heading"><h2>Staff directory</h2></div><div class="table-wrap">
+                <table><thead><tr><th scope="col">Discord account</th><th scope="col">Role</th><th scope="col">Action</th></tr></thead><tbody>
+                    <tr><td><code>{{ owner_id }}</code></td><td>Owner</td><td>—</td></tr>
+                    {% for admin in admins if admin.id!=owner_id %}<tr><td><code>{{ admin.id }}</code></td><td>Admin</td>
+                        <td><form method="post" action="/admin/role" data-confirm="Remove the admin role from this Discord account?">{{ token() }}<input type="hidden" name="discord_id" value="{{ admin.id }}"><button class="button danger small" name="action" value="remove">Remove access</button></form></td>
+                    </tr>{% endfor %}
+                </tbody></table>
+            </div></section>
+        {% endif %}
+        </div>
+    </main>
+</div>
+{% endif %}
+{% endblock %}

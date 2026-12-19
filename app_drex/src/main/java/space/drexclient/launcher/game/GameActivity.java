@@ -21,7 +21,10 @@ import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
+import android.os.Messenger;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -45,6 +48,7 @@ import com.kdt.LoggerView;
 import space.drexclient.launcher.BaseActivity;
 import space.drexclient.launcher.CallbackBridge;
 import space.drexclient.launcher.game.renderer.GameRenderer;
+import space.drexclient.launcher.performance.PerformanceRecorder;
 import space.drexclient.launcher.utils.GpuUtils;
 import space.drexclient.launcher.utils.KeycodeUtils;
 import space.drexclient.launcher.Logger;
@@ -78,11 +82,14 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import space.drexclient.launcher.R;
 
 public class GameActivity extends BaseActivity implements ControlButtonMenuListener, EditorExitable, ServiceConnection {
+    public static final String INTENT_LAUNCH_SERVER = "drex_launch_server";
     public static final String INTENT_LAUNCH_VERSION = "intent_version";
+    public static final String INTENT_LAUNCH_ACCOUNT = "intent_account_id";
     public static final String INTENT_LAUNCH_CLASSPATH = "intent_classpath";
 
     public static TouchCharInput touchCharInput;
@@ -104,6 +111,8 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     });
     private View mLoadingScreen;
     private GameRenderer mGameRenderer;
+    private volatile PerformanceRecorder performanceRecorder;
+    private volatile String performanceGameVersion;
 
     Instance instance;
     Account account;
@@ -112,18 +121,110 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     AdapterView.OnItemClickListener gameActionClickListener;
     public ArrayAdapter<String> ingameControlsEditorArrayAdapter;
     public AdapterView.OnItemClickListener ingameControlsEditorListener;
-    private GameService.LocalBinder mServiceBinder;
+    private static final AtomicBoolean GAME_RUNNING = new AtomicBoolean();
+    private static final Messenger GAME_PROCESS = new Messenger(new Handler(Looper.getMainLooper(), message -> {
+        if (message.what != GameService.MSG_TERMINATE) return false;
+        android.os.Process.killProcess(android.os.Process.myPid());
+        return true;
+    }));
+    private boolean mServiceBound;
 
     private QuickSettingSideDialog mQuickSettingSideDialog;
 
     public static int mForcedPanningHeight = 0;
     public static int mImeHeight = 0;
 
+    SocialHub socialHub;
+    DiscordAlerts discordAlerts;
+    private Intent discordLaunchIntent;
+
+    @Override
+    protected boolean shouldIgnoreNotch() {
+        return true;
+    }
+
+    Intent discordNotificationIntent(int tab, long target) {
+        return new Intent(discordLaunchIntent)
+                .setClass(this, GameActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(DiscordAlerts.TAB, tab)
+                .putExtra(DiscordAlerts.TARGET, target);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        openDiscordFromNotification(intent);
+    }
+
+    private void openDiscordFromNotification(Intent intent) {
+        if (socialHub == null || !intent.hasExtra(DiscordAlerts.TAB)) return;
+        int tab = intent.getIntExtra(DiscordAlerts.TAB, 0);
+        long target = intent.getLongExtra(DiscordAlerts.TARGET, 0);
+        intent.removeExtra(DiscordAlerts.TAB);
+        intent.removeExtra(DiscordAlerts.TARGET);
+        pauseHandler.post(() -> socialHub.openTarget(tab, target));
+    }
+
+    private space.drexclient.launcher.fragments.LocalCosmetics.Slot pendingCosmetic;
+    private final androidx.activity.result.ActivityResultLauncher<String> cosmeticPicker =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.GetContent(), uri -> {
+                space.drexclient.launcher.fragments.LocalCosmetics.Slot selected = pendingCosmetic;
+                pendingCosmetic = null;
+                if (uri == null || selected == null || instance == null) return;
+                try {
+                    space.drexclient.launcher.fragments.LocalCosmetics.save(this, instance.getGameDirectory(), selected, uri);
+                } catch (java.io.IOException | SecurityException e) {
+                    Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+
+    void pickCosmetic(space.drexclient.launcher.fragments.LocalCosmetics.Slot slot) {
+        if (instance == null || pendingCosmetic != null) return;
+        pendingCosmetic = slot;
+        try {
+            cosmeticPicker.launch("image/png");
+        } catch (android.content.ActivityNotFoundException unavailable) {
+            pendingCosmetic = null;
+            Toast.makeText(this, "No Android file picker is available", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    void removeCosmetic(space.drexclient.launcher.fragments.LocalCosmetics.Slot slot) {
+        if (instance == null) return;
+        try {
+            space.drexclient.launcher.fragments.LocalCosmetics.remove(instance.getGameDirectory(), slot);
+        } catch (java.io.IOException e) {
+            Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==761 && socialHub!=null)socialHub.permission(results.length>0 && results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);
+        if(code==762 && socialHub!=null)socialHub.notificationPermissionChanged();
+    }
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        if (pendingCosmetic != null) state.putString("pendingCosmetic", pendingCosmetic.name());
+        super.onSaveInstanceState(state);
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            String slot = savedInstanceState.getString("pendingCosmetic");
+            if (slot != null) pendingCosmetic = space.drexclient.launcher.fragments.LocalCosmetics.Slot.valueOf(slot);
+        }
         instance = Instances.loadSelectedInstance();
-        account = Accounts.getCurrent();
+        String accountId = getIntent().getStringExtra(INTENT_LAUNCH_ACCOUNT);
+        account = accountId == null ? Accounts.getCurrent() : Accounts.loadById(accountId);
+        if (account == null) {
+            Toast.makeText(this, R.string.launch_account_unavailable, Toast.LENGTH_LONG).show();
+            Tools.restartLauncherActivity(this);
+            finish();
+            return;
+        }
         if(instance == null) {
             Toast.makeText(this, R.string.instance_dir_missing, Toast.LENGTH_LONG).show();
             finish();
@@ -138,12 +239,17 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         AsyncAssetManager.extractDefaultSettings(this, instance.getGameDirectory());
         MCOptionUtils.load(instance.getGameDirectory().getAbsolutePath());
 
-        Intent gameServiceIntent = new Intent(this, GameService.class);
+        Intent gameServiceIntent = new Intent(this, GameService.class)
+                .putExtra(GameService.EXTRA_GAME_PROCESS, GAME_PROCESS);
         // Start the service a bit early
         ContextCompat.startForegroundService(this, gameServiceIntent);
+        discordLaunchIntent = new Intent(getIntent());
         initLayout(R.layout.activity_basemain);
 
         Platform.initialize(this, launcherGLView);
+        discordAlerts = new DiscordAlerts(this);
+        socialHub=new SocialHub(this);
+        openDiscordFromNotification(getIntent());
 
         mGyroControl = new GyroControl(this);
 
@@ -164,6 +270,10 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), (view, insets) -> {
             if(launcherGLView.mSurface == null)
                 return insets;
+            if (socialHub != null && socialHub.isOpen()) {
+                socialHub.keyboardInset(insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
+                return insets;
+            }
             ViewPropertyAnimator animSurface = launcherGLView.mSurface.animate()
                     .setDuration(100);
             ViewPropertyAnimator animCursor = launcherGLView.mCursorView.animate()
@@ -221,8 +331,13 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         // Set the activity for the executor. Must do this here, or else Tools.showErrorRemote() may not
         // execute the correct method
         ContextExecutor.setActivity(this);
-        //Now, attach to the service. The game will only start when this happens, to make sure that we know the right state.
-        bindService(gameServiceIntent, this, 0);
+        // Wait for the service before attaching the game surface.
+        mServiceBound = bindService(gameServiceIntent, this, Context.BIND_AUTO_CREATE);
+        if (!mServiceBound) {
+            stopService(gameServiceIntent);
+            Toast.makeText(this, R.string.main_please_restart, Toast.LENGTH_LONG).show();
+            finish();
+        }
     }
 
     private space.drexclient.launcher.authenticator.accounts.GameAccountBroker accountBroker;
@@ -253,6 +368,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             Intent activityIntent = getIntent();
             Bundle extras = Objects.requireNonNull(activityIntent.getExtras());
             String version = extras.getString(INTENT_LAUNCH_VERSION);
+            space.drexclient.launcher.ExitActivity.remember(this,activityIntent,version);
             File[] classpath = (File[]) extras.getSerializable(INTENT_LAUNCH_CLASSPATH);
 
             
@@ -286,7 +402,12 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                         });
                         return;
                     }
-                    runCraft(version, classpath);
+                    if (!GAME_RUNNING.compareAndSet(false, true)) return;
+                    try {
+                        runCraft(version, classpath);
+                    } finally {
+                        GAME_RUNNING.set(false);
+                    }
                 }catch (Throwable e){
                     Tools.showErrorRemote(e);
                 }
@@ -338,18 +459,23 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     public void onResume() {
         super.onResume();
         ContextExecutor.setActivity(this);
+        if (discordAlerts != null) discordAlerts.setForeground(true);
         if(PREF_ENABLE_GYRO && mGyroControl != null) mGyroControl.enable();
         PLATFORM.setHovered(true);
+        if (Platform.isGrabbing()) updatePerformance(true);
     }
 
     @Override
     protected void onPause() {
+        if(socialHub!=null)socialHub.releaseMic();
+        if (discordAlerts != null) discordAlerts.setForeground(false);
         clearPauseMenu();
         if (portableHud != null) portableHud.setInGame(false);
+        updatePerformance(false);
         ContextExecutor.clearActivity();
         if (mGyroControl != null) mGyroControl.disable();
         // Avoid going through the JNI each time.
-        if (Platform.isGrabbing()){
+        if (Platform.isGrabbing() && (socialHub == null || !socialHub.isOpen())){
             CallbackBridge.sendKeyPress(KeyEvent.KEYCODE_ESCAPE);
         }
         if(mQuickSettingSideDialog != null) {
@@ -373,8 +499,16 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     protected void onDestroy() {
+        if (mServiceBound) {
+            unbindService(this);
+            mServiceBound = false;
+            if (isFinishing() && !GAME_RUNNING.get()) stopService(new Intent(this, GameService.class));
+        }
+        if(socialHub!=null)socialHub.close();
+        if (discordAlerts != null) discordAlerts.close();
         MCOptionUtils.removeMCOptionListener(guiScaleListener);
         if (portableHud != null) portableHud.setInGame(false);
+        if (performanceRecorder != null) performanceRecorder.close();
         space.drexclient.launcher.DiscordPresence.leave(this);
         super.onDestroy();
         if(accountBroker!=null)try{accountBroker.close();}catch(java.io.IOException ignored){}
@@ -434,9 +568,8 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         Logger.appendToLog("--------- Starting game with Launcher Debug!");
         Tools.printLauncherInfo(versionId, instance.getLaunchArgs(), mGameRenderer.getCurrentRenderer(), this);
         JREUtils.redirectAndPrintJRELog();
+        performanceGameVersion = versionId;
         GameRunner.launchGame(this, account, instance, versionId, classpath, mGameRenderer);
-        //Note that we actually stall in the above function, even if the game crashes. But let's be safe.
-        Tools.runOnUiThread(()-> mServiceBinder.isActive = false);
     }
 
     private void dialogSendCustomKey() {
@@ -480,8 +613,28 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         pauseFrameAtEscape = pauseFrame;
     }
 
+    private void updatePerformance(boolean active) {
+        if (performanceGameVersion == null || instance == null) return;
+        String renderer = mGameRenderer.getCurrentRenderer().name();
+        int resolution = Math.round(LauncherPreferences.PREF_SCALE_FACTOR * 100);
+        if (active && performanceRecorder == null) {
+            performanceRecorder = new PerformanceRecorder(instance, performanceGameVersion, renderer,
+                    resolution, LauncherPreferences.PREF_RAM_ALLOCATION);
+        }
+        if (performanceRecorder != null) {
+            performanceRecorder.setGameplayActive(active, performanceGameVersion, renderer, resolution);
+        }
+    }
+
+    public void flushPerformance() {
+        if (performanceRecorder != null) performanceRecorder.flush();
+    }
+
     public void onGameGrabChanged(boolean grabbed) {
+        updatePerformance(grabbed && getLifecycle().getCurrentState()
+                .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED));
         if (portableHud != null) portableHud.setInGame(grabbed);
+        if (discordAlerts != null) discordAlerts.setShortcutVisible(grabbed && mLoadingScreen == null && !isInEditor);
         if (grabbed) {
             clearPauseMenu();
             return;
@@ -500,7 +653,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                 clearPauseMenu();
                 return;
             }
-            if (isFinishing() || isDestroyed() || isInEditor) return;
+            if (isFinishing() || isDestroyed() || isInEditor || (socialHub != null && socialHub.isOpen())) return;
             if (pauseDialog == null) {
                 if (!hasWindowFocus()) return;
                 if (settingsRequested) {
@@ -515,6 +668,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                                 case 2: openQuickSettings(); break;
                                 case 3: openCustomControls(); break;
                                 case 4: portableHud.createDialog().show(); break;
+                                case 5: socialHub.open(1); break;
                             }
                         }).create();
                 pauseDialog.setOnDismissListener(dialog -> {
@@ -557,6 +711,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                 public void onResolutionChanged() {
                     launcherGLView.refreshSize();
                     mHotbarView.onResolutionChanged();
+                    if (Platform.isGrabbing()) updatePerformance(true);
                 }
 
                 @Override
@@ -601,6 +756,14 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (socialHub != null && socialHub.isOpen()) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_BACK || event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE) {
+                if (event.getAction() == KeyEvent.ACTION_UP) socialHub.dismiss();
+                return true;
+            }
+            super.dispatchKeyEvent(event);
+            return true;
+        }
         if(isInEditor) {
             if(event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
                 if(event.getAction() == KeyEvent.ACTION_DOWN) mControlLayout.askToExit(this);
@@ -641,6 +804,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                 .withEndAction(() -> {
                     ((ViewGroup) mLoadingScreen.getParent()).removeView(mLoadingScreen);
                     mLoadingScreen = null;
+                    if (discordAlerts != null) discordAlerts.setShortcutVisible(Platform.isGrabbing() && !isInEditor);
                 })
                 .start();
     }
@@ -651,7 +815,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     }
 
     void openLauncherDrawer() {
-        DrexDeck.open(this);
+        VaultControls.open(this);
     }
 
     @Override
@@ -671,10 +835,8 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     public void onServiceConnected(ComponentName name, IBinder service) {
-        GameService.LocalBinder localBinder = (GameService.LocalBinder) service;
-        mServiceBinder = localBinder;
-        launcherGLView.start(localBinder.isActive);
-        localBinder.isActive = true;
+        if (isFinishing() || isDestroyed() || launcherGLView.mSurface != null) return;
+        launcherGLView.start(GAME_RUNNING.get());
     }
 
     @Override
@@ -699,6 +861,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     public boolean dispatchTrackballEvent(MotionEvent ev) {
+        if(socialHub!=null&&socialHub.isOpen())return super.dispatchTrackballEvent(ev);
         if(Tools.isAndroid8OrHigher() && checkCaptureDispatchConditions(ev))
             return launcherGLView.dispatchCapturedPointerEvent(ev);
         else return super.dispatchTrackballEvent(ev);

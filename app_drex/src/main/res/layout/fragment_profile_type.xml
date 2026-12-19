@@ -1,33 +1,82 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal">
-  <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.68">
-    <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/drex_island" android:scaleType="centerCrop" android:importantForAccessibility="no" />
-    <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/drex_scrim" />
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Version installer" android:layout_gravity="bottom" android:padding="18dp" android:textColor="#FFFFFF" android:textSize="27sp" android:fontFamily="sans-serif-medium" />
-  </FrameLayout>
-  <ScrollView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.5">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp">
-      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Game editions" android:textSize="15sp" android:textColor="#F6A0AB" android:fontFamily="sans-serif-medium" android:paddingTop="4dp" android:paddingBottom="4dp" />
-      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
-        <Button android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:layout_margin="2dp" android:id="@+id/vanilla_profile" android:text="Vanilla" android:gravity="center_vertical|start" android:paddingStart="11dp" android:paddingEnd="5dp" android:drawableStart="@drawable/drex_play" android:drawablePadding="7dp" android:background="@drawable/drex_action" android:textAllCaps="false" android:textSize="14sp" android:textColor="#FFFFFF" />
-        <Button android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:layout_margin="2dp" android:id="@+id/optifine_profile" android:text="OptiFine" android:gravity="center_vertical|start" android:paddingStart="11dp" android:paddingEnd="5dp" android:drawableStart="@drawable/ic_px_speed" android:drawablePadding="7dp" android:background="@drawable/drex_panel" android:textAllCaps="false" android:textSize="14sp" android:textColor="#FFFFFF" />
-      </LinearLayout>
-      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
-        <Button android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:layout_margin="2dp" android:id="@+id/modded_profile_modpack" android:text="Modpack" android:gravity="center_vertical|start" android:paddingStart="11dp" android:paddingEnd="5dp" android:drawableStart="@drawable/ic_px_folder" android:drawablePadding="7dp" android:background="@drawable/drex_panel" android:textAllCaps="false" android:textSize="14sp" android:textColor="#FFFFFF" />
-        <Button android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:layout_margin="2dp" android:id="@+id/modded_profile_bta" android:text="Better than Adventure!" android:gravity="center_vertical|start" android:paddingStart="11dp" android:paddingEnd="5dp" android:drawableStart="@drawable/ic_px_volcano" android:drawablePadding="7dp" android:background="@drawable/drex_panel" android:textAllCaps="false" android:textSize="14sp" android:textColor="#FFFFFF" />
-      </LinearLayout>
-      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Mod loaders" android:textSize="15sp" android:textColor="#F6A0AB" android:fontFamily="sans-serif-medium" android:paddingTop="4dp" android:paddingBottom="4dp" />
-      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
-        <Button android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:layout_margin="2dp" android:id="@+id/modded_profile_fabric" android:text="Fabric" android:gravity="center_vertical|start" android:paddingStart="11dp" android:paddingEnd="5dp" android:drawableStart="@drawable/ic_px_dynamic" android:drawablePadding="7dp" android:background="@drawable/drex_panel" android:textAllCaps="false" android:textSize="14sp" android:textColor="#FFFFFF" />
-        <Button android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:layout_margin="2dp" android:id="@+id/modded_profile_quilt" android:text="Quilt" android:gravity="center_vertical|start" android:paddingStart="11dp" android:paddingEnd="5dp" android:drawableStart="@drawable/drex_grid" android:drawablePadding="7dp" android:background="@drawable/drex_panel" android:textAllCaps="false" android:textSize="14sp" android:textColor="#FFFFFF" />
-      </LinearLayout>
-      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
-        <Button android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:layout_margin="2dp" android:id="@+id/modded_profile_legacy_fabric" android:text="Legacy Fabric" android:gravity="center_vertical|start" android:paddingStart="11dp" android:paddingEnd="5dp" android:drawableStart="@drawable/ic_px_book" android:drawablePadding="7dp" android:background="@drawable/drex_panel" android:textAllCaps="false" android:textSize="14sp" android:textColor="#FFFFFF" />
-        <Button android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:layout_margin="2dp" android:id="@+id/modded_profile_forge" android:text="Forge" android:gravity="center_vertical|start" android:paddingStart="11dp" android:paddingEnd="5dp" android:drawableStart="@drawable/ic_px_zap" android:drawablePadding="7dp" android:background="@drawable/drex_panel" android:textAllCaps="false" android:textSize="14sp" android:textColor="#FFFFFF" />
-      </LinearLayout>
-      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
-        <Button android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:layout_margin="2dp" android:id="@+id/modded_profile_neoforge" android:text="NeoForge" android:gravity="center_vertical|start" android:paddingStart="11dp" android:paddingEnd="5dp" android:drawableStart="@drawable/ic_px_experiment" android:drawablePadding="7dp" android:background="@drawable/drex_panel" android:textAllCaps="false" android:textSize="14sp" android:textColor="#FFFFFF" />
-        <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
-      </LinearLayout>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fillViewport="true" android:background="@color/background_app">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="MINECRAFT JAVA" android:textSize="10sp" android:letterSpacing="0.15"
+            android:textColor="#FF5C78" android:fontFamily="sans-serif-medium" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Versions." android:textSize="29sp" android:textColor="@color/primary_text"
+            android:fontFamily="sans-serif-medium" android:layout_marginBottom="8dp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+            <Button android:id="@+id/vanilla_profile" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1"
+                android:minWidth="0dp" android:minHeight="54dp" android:layout_margin="3dp"
+                android:text="Vanilla" android:textAllCaps="false" android:textSize="13sp"
+                android:textColor="@color/primary_text" android:gravity="start|center_vertical"
+                android:paddingStart="10dp" android:paddingEnd="4dp" android:drawablePadding="6dp"
+                android:drawableStart="@drawable/drex_play" android:background="@drawable/drex_panel" />
+            <Button android:id="@+id/modded_profile_fabric" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1"
+                android:minWidth="0dp" android:minHeight="54dp" android:layout_margin="3dp"
+                android:text="Fabric" android:textAllCaps="false" android:textSize="13sp"
+                android:textColor="@color/primary_text" android:gravity="start|center_vertical"
+                android:paddingStart="10dp" android:paddingEnd="4dp" android:drawablePadding="6dp"
+                android:drawableStart="@drawable/ic_px_dynamic" android:background="@drawable/drex_panel" />
+            <Button android:id="@+id/modded_profile_quilt" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1"
+                android:minWidth="0dp" android:minHeight="54dp" android:layout_margin="3dp"
+                android:text="Quilt" android:textAllCaps="false" android:textSize="13sp"
+                android:textColor="@color/primary_text" android:gravity="start|center_vertical"
+                android:paddingStart="10dp" android:paddingEnd="4dp" android:drawablePadding="6dp"
+                android:drawableStart="@drawable/drex_grid" android:background="@drawable/drex_panel" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+            <Button android:id="@+id/modded_profile_forge" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1"
+                android:minWidth="0dp" android:minHeight="54dp" android:layout_margin="3dp"
+                android:text="Forge" android:textAllCaps="false" android:textSize="13sp"
+                android:textColor="@color/primary_text" android:gravity="start|center_vertical"
+                android:paddingStart="10dp" android:paddingEnd="4dp" android:drawablePadding="6dp"
+                android:drawableStart="@drawable/ic_px_zap" android:background="@drawable/drex_panel" />
+            <Button android:id="@+id/modded_profile_neoforge" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1"
+                android:minWidth="0dp" android:minHeight="54dp" android:layout_margin="3dp"
+                android:text="NeoForge" android:textAllCaps="false" android:textSize="13sp"
+                android:textColor="@color/primary_text" android:gravity="start|center_vertical"
+                android:paddingStart="10dp" android:paddingEnd="4dp" android:drawablePadding="6dp"
+                android:drawableStart="@drawable/ic_px_experiment" android:background="@drawable/drex_panel" />
+            <Button android:id="@+id/modded_profile_legacy_fabric" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1"
+                android:minWidth="0dp" android:minHeight="54dp" android:layout_margin="3dp"
+                android:text="Legacy Fabric" android:textAllCaps="false" android:textSize="13sp"
+                android:textColor="@color/primary_text" android:gravity="start|center_vertical"
+                android:paddingStart="10dp" android:paddingEnd="4dp" android:drawablePadding="6dp"
+                android:drawableStart="@drawable/ic_px_book" android:background="@drawable/drex_panel" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+            <Button android:id="@+id/optifine_profile" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1"
+                android:minWidth="0dp" android:minHeight="54dp" android:layout_margin="3dp"
+                android:text="OptiFine" android:textAllCaps="false" android:textSize="13sp"
+                android:textColor="@color/primary_text" android:gravity="start|center_vertical"
+                android:paddingStart="10dp" android:paddingEnd="4dp" android:drawablePadding="6dp"
+                android:drawableStart="@drawable/ic_px_speed" android:background="@drawable/drex_panel" />
+            <Button android:id="@+id/modded_profile_modpack" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1"
+                android:minWidth="0dp" android:minHeight="54dp" android:layout_margin="3dp"
+                android:text="Modpacks" android:textAllCaps="false" android:textSize="13sp"
+                android:textColor="@color/primary_text" android:gravity="start|center_vertical"
+                android:paddingStart="10dp" android:paddingEnd="4dp" android:drawablePadding="6dp"
+                android:drawableStart="@drawable/ic_px_folder" android:background="@drawable/drex_panel" />
+            <Button android:id="@+id/modded_profile_bta" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1"
+                android:minWidth="0dp" android:minHeight="54dp" android:layout_margin="3dp"
+                android:text="Better than Adventure!" android:textAllCaps="false" android:textSize="13sp"
+                android:textColor="@color/primary_text" android:gravity="start|center_vertical"
+                android:paddingStart="10dp" android:paddingEnd="4dp" android:drawablePadding="6dp"
+                android:drawableStart="@drawable/ic_px_volcano" android:background="@drawable/drex_panel" />
+        </LinearLayout>
     </LinearLayout>
-  </ScrollView>
-</LinearLayout>
+</ScrollView>

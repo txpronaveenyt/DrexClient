@@ -2,6 +2,7 @@ package space.drexclient.launcher.utils.jre;
 
 import android.content.Context;
 import android.util.ArrayMap;
+import android.util.Base64;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -12,11 +13,11 @@ import space.drexclient.launcher.Architecture;
 import space.drexclient.launcher.JVersionList;
 import space.drexclient.launcher.Logger;
 import space.drexclient.launcher.Tools;
+import space.drexclient.launcher.authenticator.AuthType;
 import space.drexclient.launcher.authenticator.accounts.Account;
 import space.drexclient.launcher.game.renderer.def.Renderers;
 import space.drexclient.launcher.game.renderer.impl.GLESRenderSpec;
 import space.drexclient.launcher.instances.Instance;
-import space.drexclient.launcher.utils.DownloadUtils;
 import space.drexclient.launcher.utils.lifecycle.LifecycleAwareAlertDialog;
 import space.drexclient.launcher.multirt.MultiRTUtils;
 import space.drexclient.launcher.multirt.Runtime;
@@ -28,6 +29,7 @@ import space.drexclient.launcher.utils.FileUtils;
 import space.drexclient.launcher.utils.GpuUtils;
 import space.drexclient.launcher.utils.GameOptionsUtils;
 import space.drexclient.launcher.utils.JREUtils;
+import space.drexclient.launcher.instances.ServerAddress;
 import space.drexclient.launcher.utils.JSONUtils;
 import space.drexclient.launcher.utils.MCOptionUtils;
 import space.drexclient.launcher.utils.OldVersionsUtils;
@@ -35,12 +37,15 @@ import space.drexclient.launcher.utils.plugins.LibraryPlugin;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import space.drexclient.launcher.R;
 
@@ -149,9 +154,31 @@ public class GameRunner {
         }
     }
 
-    public static void launchGame(final AppCompatActivity activity, Account account,
+    public static void launchGame(final space.drexclient.launcher.game.GameActivity activity, Account account,
                                   Instance instance, String versionId, File[] classpath, GameRenderer gameRenderer) throws Throwable {
-        if(!performAuthPing(activity, account)) account = account.toLocal();
+        byte[] elyMetadata = null;
+        boolean elyOffline = false;
+        if (account.authType == AuthType.ELY_BY) {
+            try {
+                elyMetadata = ElyByInjector.fetchMetadata(new URL(ElyByInjector.API));
+            } catch (IOException exception) {
+                Log.w("GameRunner", "Could not prepare Ely.by authentication", exception);
+                Logger.appendToLog("Ely.by authentication metadata unavailable.");
+                AtomicBoolean playOffline = new AtomicBoolean();
+                boolean closed = LifecycleAwareAlertDialog.haltOnDialog(activity.getLifecycle(), activity, (dialog, builder) ->
+                        builder.setMessage(R.string.ely_game_unavailable)
+                                .setPositiveButton(R.string.ely_play_offline, (d, w) -> playOffline.set(true))
+                                .setNegativeButton(R.string.ely_back_to_launcher, (d, w) -> {}));
+                if (closed) return;
+                if (!playOffline.get()) {
+                    Tools.restartLauncherActivity(activity);
+                    Tools.fullyExit();
+                    return;
+                }
+                account = account.toLocal();
+                elyOffline = true;
+            }
+        }
 
         int freeDeviceMemory = Tools.getFreeDeviceMemory(activity);
         int localeString;
@@ -246,7 +273,6 @@ public class GameRunner {
 
         // Pre-process specific files
         disableSplash(gamedir);
-        List<String> launchArgs = getMoJsonClientArgs(account, versionInfo, gamedir);
 
         // Select the appropriate openGL version
         OldVersionsUtils.selectOpenGlVersion(versionInfo);
@@ -297,7 +323,7 @@ public class GameRunner {
 
         File versionSpecificNativesDir = new File(Tools.DIR_CACHE, "natives/"+versionId);
         if(versionSpecificNativesDir.exists()) {
-            String dirPath = versionSpecificNativesDir.getAbsolutePath();
+            String dirPath = JavaRunner.resolveJvmDirectory(versionSpecificNativesDir).getAbsolutePath();
             javaArgList.add("-Djava.library.path="+dirPath+":"+Tools.NATIVE_LIB_DIR+additionalNativesDir);
             javaArgList.add("-Djna.boot.library.path="+dirPath);
             // Sometimes, the game can extract natives itself onto this path
@@ -308,36 +334,76 @@ public class GameRunner {
 
         File lwjglExtractDir = new File(Tools.DIR_CACHE, "lwjgl_native/"+versionId);
         FileUtils.ensureDirectory(lwjglExtractDir);
-        javaArgList.add("-Dorg.lwjgl.system.SharedLibraryExtractPath="+lwjglExtractDir.getAbsolutePath());
+        String lwjglExtractPath = JavaRunner.resolveJvmDirectory(lwjglExtractDir).getAbsolutePath();
+        Logger.appendToLog("LWJGL native cache directory: " + lwjglExtractPath);
+        javaArgList.add("-Dorg.lwjgl.system.SharedLibraryExtractPath=" + lwjglExtractPath);
 
         if (runtime.javaVersion >= 17) {
             if(activity instanceof space.drexclient.launcher.game.GameActivity)
                 javaArgList.add("-Ddrex.account.channel="+((space.drexclient.launcher.game.GameActivity)activity).accountChannel());
-            javaArgList.add("-Ddrex.cosmetic.realm="+(account.authType==space.drexclient.launcher.authenticator.AuthType.ELY_BY?"ely":account.authType==space.drexclient.launcher.authenticator.AuthType.MICROSOFT?"microsoft":"local"));
-            javaArgList.add("-Ddrex.account.mode=" + (account.authType == space.drexclient.launcher.authenticator.AuthType.LOCAL ? "Offline" : "Online"));
             WardrobeBootstrap.attach(activity,instance,javaArgList);
             File menuJar = space.drexclient.launcher.tasks.AsyncAssetManager.ensureMenuEngine(activity);
             javaArgList.add("-Ddrex.menu.dir=" + instance.ensureMenuTheme().getAbsolutePath());
             javaArgList.add("-Xbootclasspath/a:" + menuJar.getAbsolutePath());
         }
-        addAuthlibInjectorArgs(javaArgList, account);
+        if (elyMetadata != null) addElyByInjectorArgs(javaArgList, elyMetadata);
         addNoBlocklistArgs(javaArgList);
 
         mergeMoJsonArgs(javaArgList, getMoJsonJvmArgs(versionId));
 
-        versionInfo.arguments = null;
-        versionInfo.minecraftArguments = null;
-        versionInfo.assets = null;
-        versionInfo.assetIndex = null;
-
         javaArgList.addAll(JREUtils.parseJavaArguments(instance.getLaunchArgs()));
+        if (runtime.javaVersion >= 17) {
+            String realm = account.authType == AuthType.ELY_BY ? "ely"
+                    : account.authType == AuthType.MICROSOFT ? "microsoft" : "local";
+            javaArgList.add("-Ddrex.cosmetic.realm=" + realm);
+            javaArgList.add("-Ddrex.account.mode=" + (account.authType == AuthType.LOCAL ? "Offline" : "Online"));
+            javaArgList.add("-Ddrex.cosmetic.elyOffline=" + elyOffline);
+            Logger.appendToLog("Wardrobe account provider: " + realm + (elyOffline ? " (Ely.by offline fallback)" : ""));
+        }
 
         Map<String, String> versionEnvMap = versionInfo.environment;
 
         // TODO: this should be decoupled from GameRunner completely
         gameRenderer.setupEnvironment(activity);
         JREUtils.setGameEnvironment(activity, versionEnvMap);
-        JREUtils.chdir(instance.getGameDirectory().getAbsolutePath());
+        boolean changedDirectory = JREUtils.chdir(gamedir.getAbsolutePath()) == 0;
+        File launchDirectory = gamedir;
+        if (changedDirectory && versionId.startsWith("fabric-loader-")) {
+            // Fabric's NIO cache needs the same directory the JVM sees inside Android containers.
+            byte[] workingDirectory = JREUtils.getWorkingDirectory();
+            if (workingDirectory != null) {
+                launchDirectory = new File(new String(workingDirectory, StandardCharsets.UTF_8));
+                if (!launchDirectory.equals(gamedir)) {
+                    Logger.appendToLog("Resolved Fabric game directory: " + launchDirectory);
+                }
+            }
+        }
+        File remapBackup = FabricRemapCache.backUpBlockingFile(launchDirectory, versionId);
+        if (remapBackup != null) {
+            Logger.appendToLog("Moved a file blocking Fabric's remap directory to " + remapBackup);
+        }
+        List<String> launchArgs = getMoJsonClientArgs(account, versionInfo, launchDirectory);
+        String release = versionId;
+        try {
+            JVersionList.Version profile = Tools.getVersionInfo(versionId, true);
+            if (profile.inheritsFrom != null && !profile.inheritsFrom.isEmpty()) release = profile.inheritsFrom;
+        } catch (RuntimeException e) {
+            Log.w("GameRunner", "Using selected profile version", e);
+        }
+        String server = activity.getIntent().getStringExtra(
+                space.drexclient.launcher.game.GameActivity.INTENT_LAUNCH_SERVER);
+        if (server != null) {
+            try {
+                ServerAddress.parse(server).addLaunchArguments(release, launchArgs);
+            } catch (IllegalArgumentException invalid) {
+                Log.w("GameRunner", "Ignoring invalid server address");
+            }
+        }
+
+        versionInfo.arguments = null;
+        versionInfo.minecraftArguments = null;
+        versionInfo.assets = null;
+        versionInfo.assetIndex = null;
 
         if(!gameRenderer.maybeSetupRenderer()) {
             if(showDialog(activity, R.string.gr_err_renderer_load_Failed)) return;
@@ -354,17 +420,11 @@ public class GameRunner {
 
         try {
             JavaRunner.nativeSetupExit(activity);
-            String presenceVersion = versionId;
-            try {
-                JVersionList.Version profile = Tools.getVersionInfo(versionId, true);
-                if (profile.inheritsFrom != null && !profile.inheritsFrom.isEmpty()) presenceVersion = profile.inheritsFrom;
-            } catch (RuntimeException e) {
-                Log.w("DrexPresence", "Using selected profile version", e);
-            }
-            space.drexclient.launcher.DiscordPresence.game(activity, presenceVersion);
+            space.drexclient.launcher.DiscordPresence.game(activity, release, account.username);
             try {
                 JavaRunner.startJvm(runtime, javaArgList, launchClassPath, mainClass, launchArgs);
             } finally {
+                activity.flushPerformance();
                 space.drexclient.launcher.DiscordPresence.leave(activity);
             }
         }catch (VMLoadException e) {
@@ -401,20 +461,9 @@ public class GameRunner {
         }
     }
 
-    private static boolean performAuthPing(Context context, Account account) {
-        String injectorUrl = account.authType.injectorUrl;
-        if(injectorUrl == null) return true;
-        Logger.appendToLog("Pinging authentication service...");
-        if(DownloadUtils.pingInjectorUrl(injectorUrl)) return true;
-        Logger.appendToLog("Authentication service did not respond, disabling");
-        Tools.runOnUiThread(()-> Toast.makeText(context, context.getString(R.string.warn_auth_type_missing, injectorUrl), Toast.LENGTH_SHORT).show());
-        return false;
-    }
-
-    private static void addAuthlibInjectorArgs(List<String> javaArgList, Account account) {
-        String injectorUrl = account.authType.injectorUrl;
-        if(injectorUrl == null) return;
-        javaArgList.add("-javaagent:"+Tools.DIR_DATA+"/authlib-injector/authlib-injector.jar="+injectorUrl);
+    private static void addElyByInjectorArgs(List<String> javaArgList, byte[] metadata) {
+        javaArgList.add("-Dauthlibinjector.yggdrasil.prefetched=" + Base64.encodeToString(metadata, Base64.NO_WRAP));
+        javaArgList.add("-javaagent:" + Tools.DIR_DATA + "/authlib-injector/authlib-injector.jar=" + ElyByInjector.API);
     }
 
     private static void addNoBlocklistArgs(List<String> javaArgList) {

@@ -10,13 +10,17 @@ import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
 import android.view.View;
+import android.widget.LinearLayout;
+import android.content.res.ColorStateList;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.TooltipCompat;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
@@ -25,11 +29,29 @@ import androidx.fragment.app.FragmentManager;
 
 import com.kdt.mcgui.ProgressLayout;
 
+import space.drexclient.launcher.authenticator.accounts.Account;
 import space.drexclient.launcher.authenticator.accounts.Accounts;
 import space.drexclient.launcher.extra.ExtraConstants;
 import space.drexclient.launcher.extra.ExtraCore;
 import space.drexclient.launcher.extra.ExtraListener;
 import space.drexclient.launcher.fragments.MainMenuFragment;
+import space.drexclient.launcher.fragments.DrexAssistantFragment;
+import space.drexclient.launcher.fragments.VaultBrowseFragment;
+import space.drexclient.launcher.fragments.VaultFriendsFragment;
+import space.drexclient.launcher.fragments.VaultServersFragment;
+import space.drexclient.launcher.game.DiscordAuthorization;
+import space.drexclient.launcher.game.LauncherDiscord;
+import space.drexclient.launcher.fragments.DevicePerformanceFragment;
+import space.drexclient.launcher.fragments.DrexWardrobe;
+import space.drexclient.launcher.fragments.VaultModsFragment;
+import space.drexclient.launcher.fragments.VaultModpacksFragment;
+import space.drexclient.launcher.fragments.VaultPluginsFragment;
+import space.drexclient.launcher.fragments.ProfileTypeSelectFragment;
+import space.drexclient.launcher.fragments.InstanceEditorFragment;
+import space.drexclient.launcher.fragments.SearchModFragment;
+import space.drexclient.launcher.ui.Vault;
+import space.drexclient.launcher.ui.DockButtonBackground;
+import space.drexclient.launcher.ui.WorldPanorama;
 import space.drexclient.launcher.fragments.MicrosoftLoginFragment;
 import space.drexclient.launcher.fragments.SelectAuthFragment;
 import space.drexclient.launcher.instances.Instance;
@@ -51,8 +73,30 @@ import space.drexclient.launcher.utils.NotificationUtils;
 public class LauncherActivity extends BaseActivity {
     public static final String SETTING_FRAGMENT_TAG = "SETTINGS_FRAGMENT";
 
+    private final LauncherUpdates updates = new LauncherUpdates(this);
     private FragmentContainerView mFragmentView;
-    private ImageButton mSettingsButton;
+    private enum Page {
+        PLAY("Play", R.drawable.ic_px_home, null),
+        PROFILES("Profiles", R.drawable.drex_grid, null),
+        BROWSE("Browse", R.drawable.ic_vault_browse, VaultBrowseFragment.class),
+        SERVERS("Servers", R.drawable.ic_vault_servers, VaultServersFragment.class),
+        FRIENDS("Friends", R.drawable.ic_vault_friends, VaultFriendsFragment.class),
+        WARDROBE("Wardrobe", R.drawable.drex_wardrobe, DrexWardrobe.class),
+        SETTINGS("Settings", R.drawable.ic_px_sliders, LauncherPreferenceFragment.class);
+
+        final String label;
+        final int icon;
+        final Class<? extends Fragment> fragment;
+
+        Page(String label, int icon, Class<? extends Fragment> fragment) {
+            this.label = label;
+            this.icon = icon;
+            this.fragment = fragment;
+        }
+    }
+
+    private final ImageButton[] navigation = new ImageButton[Page.values().length];
+    private LauncherDiscord discord;
     private ProgressLayout mProgressLayout;
     private ProgressServiceKeeper mProgressServiceKeeper;
     private NotificationManager mNotificationManager;
@@ -62,8 +106,7 @@ public class LauncherActivity extends BaseActivity {
     private final FragmentManager.FragmentLifecycleCallbacks mFragmentCallbackListener = new FragmentManager.FragmentLifecycleCallbacks() {
         @Override
         public void onFragmentResumed(@NonNull FragmentManager fm, @NonNull Fragment f) {
-            mSettingsButton.setImageDrawable(ContextCompat.getDrawable(getBaseContext(), f instanceof MainMenuFragment
-                    ? R.drawable.ic_px_sliders : R.drawable.ic_px_home));
+            if (f.getId() == R.id.container_fragment) highlightVaultNav(f);
         }
     };
 
@@ -83,43 +126,44 @@ public class LauncherActivity extends BaseActivity {
         return false;
     };
 
-    /* Listener for the settings fragment */
-    private final View.OnClickListener mSettingButtonListener = v -> {
-        FragmentManager manager = getSupportFragmentManager();
-        if(manager.isStateSaved()) return;
-        Fragment fragment = manager.findFragmentById(mFragmentView.getId());
-        if(fragment instanceof MainMenuFragment){
-            Tools.swapFragment(this, LauncherPreferenceFragment.class, SETTING_FRAGMENT_TAG, null);
-        } else{
-            // The setting button doubles as a home button now
-            Tools.backToMainMenu(this);
-        }
+    private final ExtraListener<Boolean> mLaunchGameListener = (key, value) -> {
+        if (value) launchGame(null);
+        return false;
     };
 
-    private final ExtraListener<Boolean> mLaunchGameListener = (key, value) -> {
-        if(!ProgressLayout.ensureNoOngoingTasks(this)) return false;
+    public void joinServer(String address) {
+        launchGame(address);
+    }
+
+    private void launchGame(String server) {
+        if(!ProgressLayout.ensureNoOngoingTasks(this)) return;
 
         Instance selectedInstance = Instances.loadSelectedInstance();
 
         if(selectedInstance == null) {
             Toast.makeText(this, R.string.no_instance, Toast.LENGTH_LONG).show();
-            return false;
+            return;
         }
 
+        if (server != null && selectedInstance.installer != null) {
+            Toast.makeText(this, "Finish installing this profile before joining.", Toast.LENGTH_LONG).show();
+            return;
+        }
         if(selectedInstance.installer != null) {
             selectedInstance.installer.start();
-            return false;
+            return;
         }
 
         if (!Tools.isValidString(selectedInstance.versionId)){
             Toast.makeText(this, R.string.error_no_version, Toast.LENGTH_LONG).show();
-            return false;
+            return;
         }
 
-        if(Accounts.getCurrent() == null){
+        Account selectedAccount = Accounts.getCurrent();
+        if(selectedAccount == null){
             Toast.makeText(this, R.string.no_saved_accounts, Toast.LENGTH_LONG).show();
             ExtraCore.setValue(ExtraConstants.SELECT_AUTH_METHOD, true);
-            return false;
+            return;
         }
         String normalizedVersionId = MoJsonExtras.normalizeVersionId(selectedInstance.versionId);
         JVersionList.Version mcVersion = MoJsonExtras.getListedVersion(normalizedVersionId);
@@ -127,10 +171,9 @@ public class LauncherActivity extends BaseActivity {
                 this.getAssets(),
                 mcVersion,
                 normalizedVersionId,
-                new ContextAwareDoneListener(this, normalizedVersionId)
+                new ContextAwareDoneListener(this, normalizedVersionId, selectedAccount.storageId(), server)
         );
-        return false;
-    };
+    }
 
     private final TaskCountListener mDoubleLaunchPreventionListener = taskCount -> {
         // Hide the notification that starts the game if there are tasks executing.
@@ -160,6 +203,7 @@ public class LauncherActivity extends BaseActivity {
 
     @Override protected void onPostResume() {
         super.onPostResume();
+        updates.resume();
         String action=getIntent().getStringExtra("drex_accounts");
         if(action==null)return;
         getIntent().removeExtra("drex_accounts");
@@ -168,10 +212,16 @@ public class LauncherActivity extends BaseActivity {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) updates.showIfReady();
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_drex);
-        findViewById(R.id.top_wardrobe).setOnClickListener(v -> Tools.swapFragment(this, space.drexclient.launcher.fragments.DrexWardrobe.class, "drexWardrobe", null));
+        setupVaultNav();
         findViewById(R.id.top_gamepad).setOnClickListener(v -> Tools.swapFragment(this, space.drexclient.launcher.fragments.GamepadMapperFragment.class, "gamepadMapper", null));
         MoJsonDownloader.prepareSubstitutionMap(getAssets());
 
@@ -200,7 +250,6 @@ public class LauncherActivity extends BaseActivity {
         ProgressKeeper.addTaskCountListener(mDoubleLaunchPreventionListener);
         ProgressKeeper.addTaskCountListener((mProgressServiceKeeper = new ProgressServiceKeeper(this)));
 
-        mSettingsButton.setOnClickListener(mSettingButtonListener);
         ProgressKeeper.addTaskCountListener(mProgressLayout);
         ExtraCore.addExtraListener(ExtraConstants.BACK_PREFERENCE, mBackPreferenceListener);
         ExtraCore.addExtraListener(ExtraConstants.SELECT_AUTH_METHOD, mSelectAuthMethod);
@@ -221,11 +270,104 @@ public class LauncherActivity extends BaseActivity {
 
         mProgressLayout.observe(ProgressLayout.DOWNLOAD_GAME);
         mProgressLayout.observe(ProgressLayout.UNPACK_RUNTIME);
+        mProgressLayout.observe(ProgressLayout.INSTALL_MOD);
         mProgressLayout.observe(ProgressLayout.INSTALL_MODPACK);
         mProgressLayout.observe(ProgressLayout.AUTHENTICATE);
         mProgressLayout.observe(ProgressLayout.DOWNLOAD_VERSION_LIST);
         mProgressLayout.observe(ProgressLayout.INSTANCE_INSTALL);
         mProgressLayout.observe(ProgressLayout.DATA_MIGRATION);
+        mProgressLayout.observe(ProgressLayout.DRIVER_INSTALL);
+    }
+
+    private void setupVaultNav() {
+        View sidebar = findViewById(R.id.vault_sidebar);
+        WorldPanorama panorama = findViewById(R.id.vault_panorama);
+        panorama.setGlassDock(sidebar);
+        LinearLayout rail = findViewById(R.id.vault_rail);
+        int minimumHeight = getResources().getConfiguration().screenHeightDp < 380 ? 37 : 44;
+        ColorStateList iconTint = new ColorStateList(
+                new int[][]{{android.R.attr.state_selected}, {android.R.attr.state_focused}, {}},
+                new int[]{Vault.WHITE, 0xffff9ab8, 0xffe1c6d6});
+        for (Page page : Page.values()) {
+            if (page == Page.WARDROBE) {
+                View divider = new View(this);
+                divider.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                divider.setBackgroundColor(0x70df9db7);
+                LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1, Vault.dp(this, 1));
+                gap.setMarginStart(Vault.dp(this, 15));
+                gap.setMarginEnd(Vault.dp(this, 15));
+                gap.topMargin = gap.bottomMargin = Vault.dp(this, 7);
+                rail.addView(divider, gap);
+            }
+            ImageButton button = new ImageButton(this);
+            button.setBackground(DockButtonBackground.make(this));
+            button.setImageResource(page.icon);
+            button.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            button.setImageTintList(iconTint);
+            Vault.padding(button, 18, 7, 18, 7);
+            button.setContentDescription(page.label);
+            TooltipCompat.setTooltipText(button, page.label);
+            button.setOnClickListener(v -> navigateVault(page));
+            button.setFocusable(true);
+            rail.addView(button, new LinearLayout.LayoutParams(-1, Vault.dp(this, minimumHeight), 1));
+            navigation[page.ordinal()] = button;
+        }
+        highlightVaultNav(getSupportFragmentManager().findFragmentById(R.id.container_fragment));
+    }
+
+    private void navigateVault(Page page) {
+        FragmentManager manager = getSupportFragmentManager();
+        if (manager.isStateSaved()) return;
+        Fragment active = manager.findFragmentById(R.id.container_fragment);
+        if (page == Page.PLAY || page == Page.PROFILES) {
+            if (!(active instanceof MainMenuFragment)) {
+                manager.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+                active = manager.findFragmentById(R.id.container_fragment);
+            }
+            if (active instanceof MainMenuFragment) ((MainMenuFragment) active).showLibrary(page == Page.PROFILES);
+        } else if (active == null || active.getClass() != page.fragment) {
+            Tools.swapFragment(this, page.fragment, page.fragment.getName(), null);
+        }
+    }
+
+    public void highlightVaultNav(Fragment active) {
+        Page page = Page.PLAY;
+        if (active instanceof MainMenuFragment) {
+            page = ((MainMenuFragment) active).isLibrary() ? Page.PROFILES : Page.PLAY;
+        } else if (active instanceof ProfileTypeSelectFragment || active instanceof InstanceEditorFragment) {
+            page = Page.PROFILES;
+        } else if (active instanceof VaultBrowseFragment || active instanceof VaultModsFragment
+                || active instanceof VaultModpacksFragment || active instanceof VaultPluginsFragment
+                || active instanceof SearchModFragment || active instanceof DrexAssistantFragment) {
+            page = Page.BROWSE;
+        } else if (active instanceof VaultFriendsFragment) {
+            page = Page.FRIENDS;
+        } else if (active instanceof VaultServersFragment) {
+            page = Page.SERVERS;
+        } else if (active instanceof DrexWardrobe) {
+            page = Page.WARDROBE;
+        } else if (active instanceof LauncherPreferenceFragment || active instanceof DevicePerformanceFragment) {
+            page = Page.SETTINGS;
+        }
+        for (Page item : Page.values()) {
+            ImageButton button = navigation[item.ordinal()];
+            if (button != null) button.setSelected(item == page);
+        }
+    }
+
+    public LauncherDiscord discord() {
+        if (discord == null) discord = new LauncherDiscord(this);
+        return discord;
+    }
+
+    public void finishDiscordHandoff(Runnable startGame) {
+        if (discord == null) startGame.run();
+        else discord.handoff(startGame);
+    }
+
+    @Override
+    public void startActivity(Intent intent) {
+        super.startActivity(DiscordAuthorization.routeLauncherRequest(this, intent));
     }
 
     @Override
@@ -238,6 +380,7 @@ public class LauncherActivity extends BaseActivity {
 
     @Override
     protected void onPause() {
+        updates.pause();
         DiscordPresence.leave(this);
         super.onPause();
         ContextExecutor.clearActivity();
@@ -246,11 +389,21 @@ public class LauncherActivity extends BaseActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        if (discord != null) discord.resume();
+        updates.check();
         getSupportFragmentManager().registerFragmentLifecycleCallbacks(mFragmentCallbackListener, true);
     }
 
     @Override
+    protected void onStop() {
+        if (discord != null) discord.suspend();
+        super.onStop();
+    }
+
+    @Override
     protected void onDestroy() {
+        updates.close();
+        if (discord != null) discord.close();
         super.onDestroy();
         mProgressLayout.cleanUpObservers();
         ProgressKeeper.removeTaskCountListener(mProgressLayout);
@@ -353,7 +506,6 @@ public class LauncherActivity extends BaseActivity {
     /** Stuff all the view boilerplate here */
     private void bindViews(){
         mFragmentView = findViewById(R.id.container_fragment);
-        mSettingsButton = findViewById(R.id.setting_button);
         mProgressLayout = findViewById(R.id.progress_layout);
     }
 }

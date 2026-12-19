@@ -16,6 +16,7 @@ final class ProfileSkins {
     private static final class Entry { volatile Look look; volatile long retry; }
     private final GameAccess game;
     private final Look fallback;
+    final int[] studioCape;
     private final Map<String,Entry> entries=new LinkedHashMap<String,Entry>(16,.75f,true);
     private final ExecutorService worker=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"Drex skins");t.setDaemon(true);return t;});
     ProfileSkins(GameAccess a)throws Exception{
@@ -25,6 +26,9 @@ final class ProfileSkins {
             if(in!=null)pixels=decode(bytes(in));
         } catch(Exception | LinkageError ignored) {}
         fallback=new Look(pixels,null,false);
+        try(InputStream in=ProfileSkins.class.getResourceAsStream("/studio-cape.png")){
+            studioCape=decode(bytes(in));
+        }
     }
     Look get(String name){
         if(!name.matches("[A-Za-z0-9_]{1,16}"))return fallback;
@@ -41,6 +45,50 @@ final class ProfileSkins {
         }
         return e.look==null?fallback:e.look;
     }
+    private final File[] localFiles = new File[2];
+    private final long[] localTimes = {Long.MIN_VALUE, Long.MIN_VALUE};
+    private final long[] localSizes = {-1, -1};
+    private final int[][] localPixels = new int[2][];
+    private Look studioLook;
+    private Look studioBase;
+    private long nextLocalCheck;
+
+    Look getStudio(String name) {
+        Look base = get(name);
+        long now = System.nanoTime();
+        boolean changed = studioBase != base;
+        if (nextLocalCheck == 0 || now - nextLocalCheck >= 0) {
+            nextLocalCheck = now + 500_000_000L;
+            changed |= updateLocal(0, "skin", 64);
+            changed |= updateLocal(1, "cape", 32);
+        }
+        if (changed || studioLook == null) {
+            studioBase = base;
+            studioLook = new Look(localPixels[0] == null ? base.body : localPixels[0],
+                    localPixels[1] == null ? base.cape : localPixels[1], base.slim);
+        }
+        return studioLook;
+    }
+
+    private boolean updateLocal(int index, String name, int height) {
+        if (localFiles[index] == null)
+            localFiles[index] = new File(game.directory, "config/drexclient/" + name + ".png");
+        File file = localFiles[index];
+        long modified = file.lastModified(), size = file.length();
+        if (modified == localTimes[index] && size == localSizes[index]) return false;
+        localTimes[index] = modified;
+        localSizes[index] = size;
+        localPixels[index] = null;
+        if (size >= 24 && size <= 262144) {
+            try (InputStream input = new FileInputStream(file)) {
+                byte[] png = bytes(input);
+                if (png.length >= 24 && ByteBuffer.wrap(png).getInt(20) == height)
+                    localPixels[index] = decode(png);
+            } catch (Exception | LinkageError ignored) {}
+        }
+        return true;
+    }
+
     private byte[] bytes(InputStream in)throws IOException{
         ByteArrayOutputStream data=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;
         while((n=in.read(b))!=-1){if(data.size()+n>524288)throw new IOException("Texture too large");data.write(b,0,n);}

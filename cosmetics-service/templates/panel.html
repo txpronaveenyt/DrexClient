@@ -1,11 +1,105 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Drex Wardrobe</title><link rel="stylesheet" href="/static/panel.css">
-<header><b>DREX<span> / </span>WARDROBE</b><nav><a href="/">Collection</a><a href="/link">Link game</a></nav></header><main>
-{% set names={"starfall":"Starfall Wings","phoenix":"Crimson Drake","frost":"Ion Blades","drex":"Drex Mark","comet":"Nova Trail","crown":"Solstice Crown"} %}
-{% macro hidden(profile) %}<input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="profile" value="{{profile}}">{% endmacro %}
-{% if not session.owner %}<section><h1>Your wardrobe.</h1><p>Sign in with Discord to link your Minecraft profile and equip cosmetics.</p><a class="primary" href="/login">Continue with Discord</a></section>
-{% elif page=='link' %}<section><h1>Link your game.</h1><p>Open Cosmetics in DrexClient and choose Link. Enter the code within ten minutes.</p><form method="post" action="/link">{{hidden('')}}<label>Game code<input name="code" value="{{session.get('pair','')}}" minlength="10" maxlength="10" required autocomplete="off"></label><button>Link profile</button></form></section>
-{% else %}<h1>Your collection.</h1><article>{% if active_premium %}<h3>Premium active</h3>{% else %}<form method="post" action="/redeem">{{hidden('')}}<label>Premium key<input name="key" autocomplete="off" placeholder="DREX-…" required></label><button>Redeem key</button></form>{% endif %}</article>{% if not profiles %}<section><p>Link a Minecraft profile to open its wardrobe.</p><a class="primary" href="/link">Link game</a></section>{% endif %}
-{% for p in profiles %}<h2>{{p.id}}</h2><div class="grid">{% for kind,items in cat.items() %}<article><h3>{{kind|title}}</h3><div class="items">{% for item in items if item != 'custom' %}<figure><img width="42" height="42" alt="" src="https://cdn.drexclient.fun/assets/{{item}}.png"><figcaption>{{names.get(item,item|title)}}{% if premium_item(kind,item) %} · Premium{% endif %}</figcaption></figure>{% endfor %}</div>
-<form method="post" action="/equip">{{hidden(p.id)}}<input type="hidden" name="kind" value="{{kind}}"><label>Equipped<select name="item">{% for item in (items if kind=='badge' else ['none']+items) %}<option value="{{item}}" {% if item==p.choices|choice(kind) %}selected{% endif %}>{{names.get(item,item|title)}}{{ " · Premium" if premium_item(kind,item) else "" }}</option>{% endfor %}</select></label><button>Equip</button></form>
-{% if 'custom' in items %}<form method="post" action="/upload" enctype="multipart/form-data">{{hidden(p.id)}}<input type="hidden" name="kind" value="{{kind}}"><label>Custom PNG · {{ "Premium" if premium_item(kind,"custom") else "Free" }} · {{ {'skin':'64 × 64','cape':'64 × 32','badge':'32 × 32'}[kind] }}<input name="image" type="file" accept="image/png" required></label><button>Upload</button></form>{% endif %}</article>{% endfor %}</div><details><summary>Disconnect profile</summary><form action="/unlink" method="post">{{hidden(p.id)}}<p>Removes linked devices and equipped cosmetics.</p><button>Unlink profile</button></form></details>{% endfor %}
-<form method="post" action="/logout">{{hidden('')}}<button>Sign out</button></form>{% endif %}</main></html>
+{% extends "panel_base.html" %}
+{% macro profile_fields(profile) %}{{ token() }}<input type="hidden" name="profile" value="{{ profile }}">{% endmacro %}
+{% set names={"starfall":"Starfall Wings","phoenix":"Crimson Drake","frost":"Ion Blades","drex":"Drex Mark","comet":"Nova Trail","crown":"Solstice Crown","custom":"Custom texture","none":"None"} %}
+{% block content %}
+<header class="panel-bar">
+    <div class="site-frame">
+        <a class="brand" href="/"><img src="/static/mark.png" alt="" width="34" height="34"><strong>DREX<span>CLIENT</span></strong></a>
+        <nav aria-label="Panel navigation">
+            <a href="/" {% if page=='home' %}aria-current="page"{% endif %}>Wardrobe</a>
+            <a href="/link" {% if page=='link' %}aria-current="page"{% endif %}>Link profile</a>
+            {% if staff %}<a href="/admin">Admin</a>{% endif %}
+        </nav>
+        <a class="button quiet small panel-site" href="{{ site }}/">Website ↗</a>
+    </div>
+</header>
+<main class="site-frame wardrobe-main">
+{% if not session.owner %}
+    <section class="glass welcome">
+        <div class="welcome-copy">
+            <p class="eyebrow">DREX WARDROBE</p>
+            <h1>{{ 'Link your profile.' if page=='link' else 'Wear it your way.' }}</h1>
+            <p>Sign in with Discord to link a verified game profile, equip your cosmetics, and redeem Premium keys.</p>
+            <a class="button primary" href="/login">Continue with Discord ↗</a>
+        </div>
+        <img src="/static/drex-hero.webp" alt="" width="720" height="480">
+    </section>
+{% elif page=='link' %}
+    <section class="glass narrow">
+        <a class="back-link" href="/">← Wardrobe</a>
+        <h1>Link a game profile</h1>
+        <p class="muted">Open Cosmetics in DrexClient and choose Link. Enter the 10-character code before it expires.</p>
+        <form class="form-stack" method="post" action="/link">
+            {{ token() }}
+            <label>Game code<input name="code" value="{{ session.get('pair','') }}" minlength="10" maxlength="10" pattern="[A-Fa-f0-9]{10}" required autocomplete="off" spellcheck="false" placeholder="10-character code"></label>
+            <button class="button primary" type="submit">Link profile</button>
+        </form>
+    </section>
+{% else %}
+    <div class="page-heading">
+        <div><p class="eyebrow">DREX WARDROBE</p><h1>Your collection</h1><p class="muted">Manage cosmetics for your linked game profiles.</p></div>
+        <a class="button primary" href="/link">Link profile <span aria-hidden="true">＋</span></a>
+    </div>
+    <div class="wardrobe-summary">
+        <article class="glass panel-card">
+            <div class="card-heading"><h2>Premium</h2><span class="chip {{ 'good' if active_premium else '' }}">{{ 'Active' if active_premium else 'Free' }}</span></div>
+            <form class="inline-form" method="post" action="/redeem">
+                {{ token() }}
+                <label><span class="sr-only">Premium key</span><input name="key" autocomplete="off" spellcheck="false" placeholder="DREX-…" required></label>
+                <button class="button quiet" type="submit">Redeem key</button>
+            </form>
+        </article>
+        <article class="glass panel-card">
+            <div class="card-heading"><h2>Signed in to Discord</h2></div>
+            <div class="inline-form"><code>{{ session.owner }}</code>{{ logout_button() }}</div>
+        </article>
+    </div>
+    {% if not profiles %}<section class="glass empty">
+        <img src="/static/mark.png" alt="" width="48" height="48">
+        <h2>No profiles linked</h2><p>Link a game profile to open its Wardrobe.</p><a class="button quiet" href="/link">Link game profile ↗</a>
+    </section>{% endif %}
+    {% for p in profiles %}
+    {% set provider, _, player_id = p.id.partition('-') %}
+    <section class="profile-section">
+        <div class="profile-heading"><div><h2>{{ 'Ely.by' if provider=='ely' else 'Microsoft' if provider=='microsoft' else 'Game' }} profile</h2><code>{{ player_id or p.id }}</code></div><span class="chip good">Linked</span></div>
+        <div class="cosmetic-grid">{% for kind,items in cat.items() %}
+            <article class="glass panel-card cosmetic-card">
+                <div class="card-heading"><h3>{{ 'Pets' if kind=='pet' else 'Fists' if kind=='fist' else kind|capitalize }}</h3><span class="chip">{{ names.get(p.choices|choice(kind),(p.choices|choice(kind))|title) }}</span></div>
+                <div class="cosmetic-items">
+                {% for item in items if item != 'custom' %}
+                    <figure><img width="36" height="36" loading="lazy" alt="" src="https://cdn.drexclient.fun/assets/{{ item }}.png"><figcaption>{{ names.get(item,item|title) }}{% if premium_item(kind,item) %}<span>Premium</span>{% endif %}</figcaption></figure>
+                {% endfor %}
+                </div>
+                <form class="inline-form" method="post" action="/equip">
+                    {{ profile_fields(p.id) }}<input type="hidden" name="kind" value="{{ kind }}">
+                    <label><span class="sr-only">Equip {{ kind }}</span><select name="item">
+                        {% for item in (items if kind=='badge' else ['none']+items) %}
+                        <option value="{{ item }}" {% if item==p.choices|choice(kind) %}selected{% endif %} {% if premium_item(kind,item) and not active_premium %}disabled{% endif %}>{{ names.get(item,item|title) }}{{ ' · Premium' if premium_item(kind,item) else '' }}</option>
+                        {% endfor %}
+                    </select></label><button class="button quiet" type="submit">Equip</button>
+                </form>
+                {% if 'custom' in items and (active_premium or not premium_item(kind,"custom")) %}
+                <details class="upload-box">
+                    <summary>Upload custom PNG</summary>
+                    <form class="form-stack" method="post" action="/upload" enctype="multipart/form-data">
+                        {{ profile_fields(p.id) }}<input type="hidden" name="kind" value="{{ kind }}">
+                        <label>{{ {'skin':'64 × 64','cape':'64 × 32','badge':'32 × 32'}[kind] }} PNG<input name="image" type="file" accept="image/png" required></label>
+                        <button class="button quiet small" type="submit">Upload</button>
+                    </form>
+                </details>
+                {% endif %}
+            </article>
+        {% endfor %}</div>
+        <details class="glass disconnect">
+            <summary>Disconnect profile</summary>
+            <p class="muted">Disconnects linked devices and removes equipped cosmetic settings for this game profile.</p>
+            <form action="/unlink" method="post" data-confirm="Unlink this game profile and its devices?">
+                {{ profile_fields(p.id) }}<button class="button danger small" type="submit">Unlink profile</button>
+            </form>
+        </details>
+    </section>
+    {% endfor %}
+{% endif %}
+</main>
+<footer class="panel-footer site-frame"><a href="{{ site }}/">DrexClient website ↗</a><a href="{{ site }}/privacy">Privacy</a><a href="{{ site }}/terms">Terms</a></footer>
+{% endblock %}

@@ -260,6 +260,10 @@
     <string name="main_add_account">Add account</string>
     <string name="tasks_ongoing">Tasks are in progress, please wait</string>
     <string name="no_saved_accounts">No saved accounts</string>
+    <string name="launch_account_unavailable">The selected account is unavailable. Choose an account and launch again.</string>
+    <string name="ely_game_unavailable">DrexClient could not reach the Ely.by authentication service. Return to the launcher to try again, or play offline. Wardrobe linking needs an online account.</string>
+    <string name="ely_play_offline">Play offline</string>
+    <string name="ely_back_to_launcher">Back to launcher</string>
     <string name="mc_download_failed">Failed to download the game! This could be due to bad network connection, incorrectly placed files, etc..</string>
     <string name="xerr_unknown">Unknown Xbox Live API error %d</string>
     <string name="xerr_no_account">You don\'t seem to have an Xbox Live account. Please log in once on https://minecraft.net/ and try again.</string>
@@ -496,6 +500,10 @@
     <string name="preference_keyboard_autopan_summary">Allows on-screen keyboard to move the game window instead of overlapping it if the last touch was below the visible zone. Has no effect on custom control layout buttons with the same function</string>
     <string name="preference_data_migration_title">Import data</string>
     <string name="preference_data_migration_summary">Begin importing data (instances, control maps) from the old app installation</string>
+    <string name="drex_installing_mod">Installing mod %1$s…</string>
+    <string name="drex_installing_modpack">Installing modpack…</string>
+    <string name="assistant_installing_mods">Installing suggested mods…</string>
+    <string name="assistant_removing_mods">Removing suggested mods…</string>
     <string name="migration_progress_foreign">Provide a correct old installation!</string>
     <string name="migration_progress_failed">Failed to migrate data!</string>
     <string name="migration_progress_finish">Data migration finished!</string>
@@ -565,6 +573,6 @@
     <string name="pref_clean_partfiles_subtitle">Clear partially downloaded game files. %.2f MB of space in use</string>
     <string name="clean_partfiles_wait">Clearing download cache…</string>
     <string name="warn_auth_type_missing">%s is not available, using local account</string>
-<string name="drex_task_queue">%1$d active</string>
-<string name="drex_activity_title">Activity</string>
+<string name="drex_task_queue">%1$d tasks</string>
+<string name="drex_progress_preparing">Preparing task</string>
 </resources>

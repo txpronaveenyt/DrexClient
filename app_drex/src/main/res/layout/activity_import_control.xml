@@ -1,72 +1,10 @@
-<?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent">
-
-    <ImageView
-        android:id="@+id/imageView"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:elevation="-10dp"
-        android:scaleType="centerCrop"
-        android:src="@drawable/drex_island" />
-
-    <androidx.constraintlayout.widget.ConstraintLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-
-
-        android:layout_marginHorizontal="@dimen/_15sdp"
-        android:background="@drawable/menu_background"
-        android:paddingVertical="20dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.3"
-        tools:layout_editor_absoluteX="16dp">
-
-        <TextView
-            android:id="@+id/textView_import_control_file_name"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginBottom="5dp"
-            android:text="File name:"
-            app:layout_constraintBottom_toTopOf="@+id/editText_import_control_file_name"
-            app:layout_constraintStart_toStartOf="@+id/editText_import_control_file_name" />
-
-        <com.kdt.mcgui.MineEditText
-            android:id="@+id/editText_import_control_file_name"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="35dp"
-            android:layout_marginBottom="20dp"
-            android:hint="File name"
-            android:imeOptions="flagForceAscii"
-
-            app:layout_constraintBottom_toTopOf="@+id/mineButton_import_control" />
-
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/mineButton_import_control"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="15dp"
-
-            android:background="@drawable/drex_action"
-            android:onClick="startImport"
-
-            android:text="@string/import_control_import_button"
-            android:textColor="@android:color/white"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="@+id/editText_import_control_file_name"
-
-            app:layout_constraintStart_toStartOf="@+id/editText_import_control_file_name"
-
-            app:layout_constraintVertical_bias="0.70" />
-
-    </androidx.constraintlayout.widget.ConstraintLayout>
-</androidx.constraintlayout.widget.ConstraintLayout>
-
-
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:fillViewport="true" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#20131b">
+<LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="18dp">
+<TextView android:text="Import controls" android:textColor="#ffffff" android:textSize="24sp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+<Button android:id="@+id/pickLayout" android:text="Choose layout file" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+<TextView android:id="@+id/layoutStatus" android:textColor="#ffd7e2" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+<ProgressBar android:id="@+id/importProgress" style="?android:attr/progressBarStyleHorizontal" android:indeterminate="true" android:visibility="gone" android:layout_width="match_parent" android:layout_height="5dp"/>
+<space.drexclient.launcher.LayoutPreview android:id="@+id/layoutPreview" android:layout_width="match_parent" android:layout_height="140dp" android:background="@drawable/drex_glass"/>
+<EditText android:id="@+id/editText_import_control_file_name" android:hint="Layout name" android:singleLine="true" android:textColor="#ffffff" android:textColorHint="#cebcc5" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+<Button android:id="@+id/mineButton_import_control" android:text="@string/import_control_import_button" android:onClick="startImport" android:background="@drawable/drex_action" android:textColor="#ffffff" android:layout_width="match_parent" android:layout_height="48dp"/>
+</LinearLayout></ScrollView>

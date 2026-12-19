@@ -1,0 +1,52 @@
+{% extends "site_base.html" %}
+{% block loader %}
+<div class="intro" data-intro hidden aria-hidden="true">
+    <img src="/static/mark.png" alt="" width="88" height="88">
+    <strong>DREXCLIENT</strong>
+    <div class="intro-progress"></div>
+</div>
+{% endblock %}
+{% block body %}
+<section class="hero">
+    <div class="site-frame hero-grid">
+        <div class="hero-copy">
+            <p class="eyebrow"><span class="status-dot"></span> ANDROID CLIENT</p>
+            <h1>Your world.<br><em>Your rules.</em></h1>
+            <p class="hero-summary">A home for your game profiles, mods, custom controls, and cosmetics. Built for the way you play on Android.</p>
+            <div class="hero-actions">
+                <a class="button primary" href="/download">Download DrexClient <span aria-hidden="true">↓</span></a>
+                <a class="button quiet" href="{{ github }}/releases">Release notes <span aria-hidden="true">↗</span></a>
+            </div>
+            <p class="hero-detail">Get the Android APK from GitHub Releases.</p>
+        </div>
+        <div class="hero-art" data-art>
+            <img class="hero-render" src="/static/drex-hero.webp" alt="The red DrexClient emblem in three-dimensional metal" width="1440" height="960" fetchpriority="high">
+            <span class="hero-corner corner-top"></span><span class="hero-corner corner-bottom"></span>
+        </div>
+    </div>
+</section>
+<div class="platform-strip">
+    <div class="site-frame strip-inner">
+        <a href="#profiles">Game profiles</a><span></span>
+        <a href="#mods">Mods &amp; modpacks</a><span></span>
+        <a href="#wardrobe">Wardrobe</a><span></span>
+        <a href="#controls">Touch controls</a>
+    </div>
+</div>
+<section id="features" class="site-frame features">
+    <header class="section-heading" data-reveal>
+        <h2>Make it yours.</h2>
+        <p>Set up each profile for the way you want to play.</p>
+    </header>
+    <div class="feature-grid">
+        <article id="profiles" class="glass feature" data-reveal><span class="feature-icon" aria-hidden="true">▦</span><h3>Game profiles</h3><p>Switch between versions and keep each profile’s mods and settings together.</p></article>
+        <article id="mods" class="glass feature" data-reveal><span class="feature-icon" aria-hidden="true">◇</span><h3>Mods &amp; modpacks</h3><p>Browse compatible mods for your game version and loader. Ask Drex Assistant for suggestions using your device specs.</p></article>
+        <article id="wardrobe" class="glass feature" data-reveal><span class="feature-icon" aria-hidden="true">✦</span><h3>Wardrobe</h3><p>Link your game profile and manage skins, capes, badges, and equipped cosmetics from the web.</p><a href="{{ panel }}/">Open Wardrobe ↗</a></article>
+        <article id="controls" class="glass feature" data-reveal><span class="feature-icon" aria-hidden="true">⌘</span><h3>Touch controls</h3><p>Customize gestures, movement presets, button layout, and resolution from the in-game controls.</p></article>
+    </div>
+    <section class="glass download-banner" data-reveal>
+        <div><h2>Ready to play?</h2><p>Find the latest APK and release notes on GitHub.</p></div>
+        <a class="button primary" href="/download">Download DrexClient ↓</a>
+    </section>
+</section>
+{% endblock %}

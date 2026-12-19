@@ -5,7 +5,7 @@ import java.util.Arrays;
 
 /** Rasterizes textured cuboids to a single reusable Minecraft GUI texture. */
 final class PlayerPreview {
-    private static final int W=112,H=164;
+    private static final int W=224,H=328;
     private final GameAccess a;
     private final ProfileSkins skins;
     private final float[] depth=new float[W*H];
@@ -18,13 +18,18 @@ final class PlayerPreview {
     private double sin,cos;
     PlayerPreview(GameAccess game)throws Exception{a=game;skins=new ProfileSkins(game);}
     void draw(Object ctx,String user,int cx,int top,int height)throws Exception{
+        draw(ctx,user,cx,top,height,false);
+    }
+    private boolean lastStudio;
+    void draw(Object ctx,String user,int cx,int top,int height,boolean studio)throws Exception{
         if(height<=0)return;
-        ProfileSkins.Look look=skins.get(user);
+        ProfileSkins.Look look=studio?skins.getStudio(user):skins.get(user);
         long now=System.nanoTime();
-        boolean changed=now>=refresh||look!=last;
+        boolean changed=now>=refresh||look!=last||studio!=lastStudio;
         if(changed){
-            double angle=-.38+.23*Math.sin((now-start)/2e9);sin=Math.sin(angle);cos=Math.cos(angle);
-            Arrays.fill(colors,0);Arrays.fill(depth,Float.NEGATIVE_INFINITY);model(look);
+            lastStudio=studio;
+            double angle=-.28+.17*Math.sin((now-start)/2e9);sin=Math.sin(angle);cos=Math.cos(angle);
+            Arrays.fill(colors,0);Arrays.fill(depth,Float.NEGATIVE_INFINITY);model(look,studio);
             last=look;refresh=now+65000000L;
         }
         int width=Math.max(1,height*W/H),left=cx-width/2;
@@ -33,6 +38,7 @@ final class PlayerPreview {
             if(texture==null){
                 Object img=a.cls("image").getConstructor(int.class,int.class,boolean.class).newInstance(W,H,true);
                 backingImage=img;texture=a.newTexture(img);id=a.registerTexture(texture,"player_preview");buffer=ProfileSkins.memory(a,img,W*H*4);
+                changed=true;
             }
             if(changed){
                 buffer.position(0);
@@ -52,7 +58,7 @@ final class PlayerPreview {
         }
     }
     private boolean software;
-    private void model(ProfileSkins.Look l){
+    private void model(ProfileSkins.Look l,boolean studio){
         int arm=l.slim?3:4;boolean full=l.body!=null&&l.body.length==4096;
         box(l.body,0,0,-4,0,-4,8,8,8,0,false,0xffb18262);
         box(l.body,32,0,-4,0,-4,8,8,8,.5,false,0);
@@ -68,11 +74,12 @@ final class PlayerPreview {
             box(l.body,0,32,-4,20,-2,4,12,4,.24,false,0);
             box(l.body,0,48,0,20,-2,4,12,4,.24,false,0);
         }
-        if(l.cape!=null)box(l.cape,0,0,-5,8,-4,10,16,1,0,false,0);
+        int[] cape=l.cape==null&&studio?skins.studioCape:l.cape;
+        if(cape!=null)box(cape,0,0,-5,8,-4,10,16,1,0,false,0);
     }
     private double[] point(double x,double y,double z){
         double side=x*cos+z*sin,front=z*cos-x*sin;
-        return new double[]{W*.5+side*4.65,7+(y*.994+front*.11)*4.65,front*.994-y*.11};
+        return new double[]{W*.5+side*9.3,14+(y*.994+front*.11)*9.3,front*.994-y*.11};
     }
     private void box(int[] skin,int u,int v,int x,int y,int z,int w,int h,int d,double pad,boolean mirror,int fallback){
         double left=x-pad,right=x+w+pad,top=y-pad,bottom=y+h+pad,front=z+d+pad,back=z-pad;

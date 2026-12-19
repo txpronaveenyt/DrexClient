@@ -4,6 +4,7 @@ import static space.drexclient.launcher.Tools.NATIVE_LIB_DIR;
 
 import android.content.Context;
 import android.os.Build;
+import android.os.ParcelFileDescriptor;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
@@ -20,6 +21,7 @@ import space.drexclient.launcher.prefs.LauncherPreferences;
 import space.drexclient.launcher.utils.JREUtils;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -28,6 +30,19 @@ import java.util.Objects;
 import java.util.TimeZone;
 
 public class JavaRunner {
+
+    static File resolveJvmDirectory(File directory) {
+        // Android containers can give ART aliases that the embedded JVM's filesystem cannot resolve.
+        try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(directory, ParcelFileDescriptor.MODE_READ_ONLY)) {
+            File resolved = new File(Os.readlink("/proc/self/fd/" + fd.getFd()));
+            if (resolved.isAbsolute() && !resolved.getPath().endsWith(" (deleted)")) {
+                return resolved;
+            }
+        } catch (ErrnoException | IOException e) {
+            Log.w("JavaRunner", "Unable to resolve JVM directory " + directory, e);
+        }
+        return directory;
+    }
 
     private static File getCacioJavaArgs(List<String> javaArgList, boolean isJava8) {
         // Caciocavallo config AWT-enabled version
@@ -92,7 +107,7 @@ public class JavaRunner {
      *  and the auto-generated ones (eg. the window resolution).
      * @return A list filled with args.
      */
-    private static List<String> getJavaArgs(String runtimeHome, List<String> userArguments) {
+    private static List<String> getJavaArgs(String runtimeHome, String tempDir, List<String> userArguments) {
         String resolvFile;
         resolvFile = new File(Tools.DIR_DATA,"resolv.conf").getAbsolutePath();
 
@@ -101,7 +116,7 @@ public class JavaRunner {
 
         ArrayList<String> overridableArguments = new ArrayList<>(Arrays.asList(
                 "-Djava.home=" + runtimeHome,
-                "-Djava.io.tmpdir=" + Tools.DIR_CACHE.getAbsolutePath(),
+                "-Djava.io.tmpdir=" + tempDir,
                 "-Djna.boot.library.path=" + NATIVE_LIB_DIR,
                 "-Duser.home=" + Tools.DIR_GAME_HOME,
                 "-Duser.language=en",
@@ -200,11 +215,11 @@ public class JavaRunner {
         JREUtils.setLdLibraryPath(ldLibPath);
     }
 
-    private static void setImmutableEnvVars(File jreHome) {
+    private static void setImmutableEnvVars(File jreHome, String tempDir) {
         try {
             Os.setenv("JAVA_HOME", jreHome.getAbsolutePath(), true);
             Os.setenv("HOME", Tools.DIR_GAME_HOME, true);
-            Os.setenv("TMPDIR", Tools.DIR_CACHE.getAbsolutePath(), true);
+            Os.setenv("TMPDIR", tempDir, true);
         }catch (ErrnoException e) {
             throw new RuntimeException(e);
         }
@@ -278,10 +293,13 @@ public class JavaRunner {
             throw new VMLoadException("Unable to find the Java VM", 0, -1);
         }
 
+        File jvmHomeDir = resolveJvmDirectory(runtimeHomeDir);
+        String tempDir = resolveJvmDirectory(Tools.DIR_CACHE).getAbsolutePath();
+        Logger.appendToLog("JVM temporary directory: " + tempDir);
         boolean hasJavaAgent = preprocessUserArgs(vmArgs);
         List<String> runtimeArgs = new ArrayList<>();
         File toolkitJar = getCacioJavaArgs(runtimeArgs,runtime.javaVersion == 8);
-        runtimeArgs.addAll(getJavaArgs(runtimeHomeDir.getAbsolutePath(), vmArgs));
+        runtimeArgs.addAll(getJavaArgs(jvmHomeDir.getAbsolutePath(), tempDir, vmArgs));
         vmArgs.clear();
 
 
@@ -298,7 +316,7 @@ public class JavaRunner {
         Tools.maybeClearList(classpathEntries);
         runtimeArgs.add(classpathBuilder.toString());
 
-        setImmutableEnvVars(runtimeHomeDir);
+        setImmutableEnvVars(jvmHomeDir, tempDir);
         relocateLdLibPath(vmPath, null);
 
         // Since this function never returns, under normal circumstances these strings will never be

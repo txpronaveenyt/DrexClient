@@ -52,11 +52,19 @@ final class CosmeticLink {
     String run(String action,String slot,String item)throws Exception{
         Object session=a.call(a.mc,"session");identity(session);
         if(action.equals("link")){
-            String realm=provider();if(!realm.equals("ely")&&!realm.equals("microsoft"))throw new IOException("Sign in with Ely.by or Microsoft first");
+            String realm=provider();
+            if(!realm.equals("ely")&&!realm.equals("microsoft")){
+                if(Boolean.getBoolean("drex.cosmetic.elyOffline"))
+                    throw new IOException("Ely.by is offline. Relaunch to link.");
+                throw new IOException("Launch with Ely.by or Microsoft to link.");
+            }
+            String access=(String)a.call(session,"cosAccess");
+            if(access==null || access.isEmpty() || access.equals("0"))
+                throw new IOException("Session missing. Reopen from the launcher.");
             String username=(String)a.call(session,"user");
             Map start=json(API+"link","");String secret=(String)start.get("secret");
             String join=realm.equals("ely")?"https://authserver.ely.by/session/join":"https://sessionserver.mojang.com/session/minecraft/join";
-            json(join,"","accessToken",(String)a.call(session,"cosAccess"),"selectedProfile",String.valueOf(a.call(session,"cosUuid")).replace("-",""),"serverId",(String)start.get("challenge"));
+            json(join,"","accessToken",access,"selectedProfile",String.valueOf(a.call(session,"cosUuid")).replace("-",""),"serverId",(String)start.get("challenge"));
             json(API+"link/prove",secret,"provider",realm,"username",username);pending=secret;
             return start.get("code")+"   ·   panel.drexclient.fun/link";
         }

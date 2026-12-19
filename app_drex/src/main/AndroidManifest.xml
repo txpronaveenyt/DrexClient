@@ -25,11 +25,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
 
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" tools:node="remove"/>
-    <uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove"/>
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" tools:node="remove"/>
 
     <application
         android:name=".DrexApplication"
@@ -144,8 +139,22 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="This application is intended to run a 3rd-party piece of software which cannot be managed using the activity's saved instance state. This service is used for background persistence of this piece of software."/>
         </service>
-        <activity android:name="com.discord.socialsdk.AuthenticationActivity" tools:node="remove"/>
-        <service android:name="com.discord.socialsdk.ForegroundService" tools:node="remove"/>
+        <activity android:name="com.discord.socialsdk.AuthenticationActivity" android:process=":game"
+            android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".game.DiscordAuthorization$LauncherAuthentication"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:launchMode="singleTask" android:screenOrientation="behind" android:exported="false" />
+        <activity android:name=".game.DiscordAuthorization"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:noHistory="true" android:screenOrientation="behind" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="discord-1575432013152780359" />
+            </intent-filter>
+        </activity>
+        <service android:name="com.discord.socialsdk.ForegroundService" android:process=":game"/>
     </application>
     <queries>
         <package android:name="git.mojo.ffmpeg"/>

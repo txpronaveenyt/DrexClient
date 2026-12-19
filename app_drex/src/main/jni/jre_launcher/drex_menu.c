@@ -62,6 +62,22 @@ JNIEXPORT void JNICALL Java_space_drexclient_launcher_CallbackBridge_loadingLaye
     pthread_mutex_unlock(&loading_lock);
 }
 
+static atomic_uint social_signals;
+static atomic_uint game_signals;
+static jint JNICALL mobile_commands(JNIEnv *env,jclass cls){return atomic_exchange(&game_signals,0);}
+JNIEXPORT void JNICALL Java_space_drexclient_launcher_CallbackBridge_mobileAction(JNIEnv *env,jclass cls,jint index,jboolean down){
+    if(index<0||index>13)return;
+    if(index==3){atomic_fetch_or(&social_signals,1u<<(down?3:4));return;}
+    if(!down)return;
+    if(index>=11)atomic_fetch_or(&game_signals,1u<<(index-11));
+    else atomic_fetch_or(&social_signals,1u<<(index>3?index+1:index));
+}
+static void JNICALL social_action(JNIEnv *env,jclass cls,jint action){
+    if(action>=0 && action<16)atomic_fetch_or(&social_signals,1u<<action);
+}
+JNIEXPORT jint JNICALL Java_space_drexclient_launcher_game_SocialHub_signals(JNIEnv *env,jclass cls){
+    return atomic_exchange(&social_signals,0);
+}
 static atomic_uint pause_frames;
 static atomic_int editor_key;
 static atomic_bool engine_hud;
@@ -168,6 +184,8 @@ int drex_install_menus(JavaVM *vm, JNIEnv *env) {
     if (!menu_class) { (*env)->ExceptionClear(env); return 0; }
     jclass screen = (*env)->FindClass(env,"space/drexclient/menu/GameMenu");
     JNINativeMethod notify[] = {
+        {"mobileCommands","()I",(void *)mobile_commands},
+        {"socialAction","(I)V",(void *)social_action},
         {"hudInsets", "()J", (void *)get_hud_insets},
         {"pauseFrameDrawn", "()V", (void *)pause_frame_drawn},
         {"editorBinding", "(I)V", (void *)editor_binding},

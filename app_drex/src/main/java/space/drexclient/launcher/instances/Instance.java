@@ -114,6 +114,10 @@ public class Instance extends DisplayInstance {
         return MenuTheme.ensure(getGameDirectory());
     }
 
+    public File getProfileFile(String name) {
+        return new File(mInstanceRoot, name);
+    }
+
     public File getGameDirectory() {
         if(sharedData) return Instances.SHARED_DATA_DIRECTORY;
         return mInstanceRoot;

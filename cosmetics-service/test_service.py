@@ -17,6 +17,29 @@ class Service(unittest.TestCase):
     self.assertEqual(mod.app.test_client().get(callback.location).status_code,403)
     self.assertEqual(self.c.get(callback.location).status_code,302)
     with self.c.session_transaction(base_url=P) as sess:return sess["csrf"]
+ def test_assistant_scope(self):
+    import assistant
+    request_json = {
+        "messages": [{"role": "user", "content": "Suggest mobile FPS mods"}],
+        "context": {"version": "1.21.1", "loader": "fabric",
+                    "device": {"availableRamMiB": 1536, "processor": "Test CPU", "serial": "private"}},
+    }
+    device = assistant._context(request_json["context"])["device"]
+    self.assertNotIn("serial", device)
+    self.assertEqual(device["availableRamMiB"], 1536)
+    backend_answer = {"choices": [{"message": {"content": '{"answer":"Try Sodium.","mods":["sodium"]}'}}]}
+    valid_mod = {"id": "fixture", "title": "Sodium", "slug": "sodium", "version": "1.21.1", "loader": "fabric"}
+    with patch.dict(os.environ, {"DREX_NVIDIA_API_KEY": "server-only-fixture"}):
+        bad = self.post("/v1/assistant", json={"messages": [{"role": "system", "content": "Invalid role"}]})
+        self.assertEqual(bad.status_code, 400)
+        with patch.object(assistant, "_json", return_value=backend_answer) as upstream, \
+                patch.object(assistant, "_mod", return_value=valid_mod) as catalog:
+            reply = self.post("/v1/assistant", json=request_json, environ_overrides={"REMOTE_ADDR": "192.0.2.19"})
+        self.assertEqual(reply.status_code, 200)
+        self.assertEqual(reply.json["recommendations"], [valid_mod])
+        self.assertNotIn(b"server-only-fixture", reply.data)
+        self.assertEqual(upstream.call_args.kwargs["token"], "server-only-fixture")
+        catalog.assert_called_once_with("sodium", "1.21.1", "fabric")
  def test_flow(self):
     uid=uuid.uuid4();q=self.post("/v1/link").json
     auth={"Authorization":"Bearer "+q["secret"]}

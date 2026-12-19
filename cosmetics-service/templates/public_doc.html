@@ -1,0 +1,54 @@
+{% extends "site_base.html" %}
+{% set titles = {"about":"About DrexClient", "privacy":"Privacy Policy", "terms":"Terms of Service", "data-removal":"Remove your data"} %}
+{% set contact = "https://discord.com/users/436157415071940618" %}
+{% block title %}{{ titles[document] }} · DrexClient{% endblock %}
+{% block body %}
+<section class="site-frame document">
+    <a class="back-link" href="/">← Home</a>
+    <h1>{{ titles[document] }}</h1>
+    <article class="glass prose">
+    {% if document == "about" %}
+        <p>Created by TxProNaveenYT, DrexClient is an independent Android project for players who want more control over profiles, controls, compatible mods, and cosmetics.</p>
+        <h2>Play on your terms</h2>
+        <p>Keep different game versions and mod configurations in separate profiles. Manage your profile’s cosmetics in the Wardrobe after linking a verified game account.</p>
+        <h2>Open source</h2>
+        <p>DrexClient builds on open-source work from MojoLauncher and other projects. See the repository for source code, licenses, and project attribution.</p>
+        <a class="button quiet" href="{{ github }}">View source on GitHub ↗</a>
+    {% elif document == "privacy" %}
+        <h2>Website visits and downloads</h2>
+        <p>Your browser sends the VPS your IP address and request information to load the site. This site includes no advertising or analytics scripts. GitHub receives your request when you open the download page.</p>
+        <h2>Launcher accounts</h2>
+        <p>Worlds, settings, waypoints and saved launcher accounts are held on the device. Where Microsoft sign-in is enabled, Microsoft, Xbox and Minecraft process authentication and game profile requests. Authentication tokens are used by the launcher to maintain the session. This website does not collect Minecraft passwords. You can remove the local account entry from the launcher account selector.</p>
+        <h2>Discord sign-in and linked profiles</h2>
+        <p>The web panel uses Discord identify permission to sign you in and a browser cookie to maintain your session. Drex stores your Discord user ID, the ID and provider of game profiles you link, and their cosmetic settings. The service stores hashed linked-device credentials, Premium redemptions, and records of staff actions for account management. Microsoft and Ely.by handle their own sign-in and profile verification.</p>
+        <h2>Cosmetics</h2>
+        <p>Custom textures you upload are stored by the Wardrobe. Equipped cosmetic choices and texture URLs can be retrieved by compatible clients for verified game profiles.</p>
+        <h2>Drex Assistant</h2>
+        <p>When you use the Assistant, your messages and selected game context are sent to the Drex service to generate recommendations. If you enable device context, selected hardware details are also sent. Requests may be processed by NVIDIA’s inference API. The Drex service keeps rate-limit counters for the Assistant.</p>
+        <h2>Downloads and removal</h2>
+        <p>GitHub and linked account providers apply their own privacy terms. See <a href="/data-removal">data removal</a> for steps to remove launcher accounts and unlink a web profile. For privacy questions and deletion requests, <a href="{{ contact }}">contact TxProNaveenYT on Discord</a>. Avoid sending tokens or passwords.</p>
+    {% elif document == "terms" %}
+        <h2>Using DrexClient</h2>
+        <p>DrexClient is an independent Android launcher by TxProNaveenYT. Use a legally obtained copy of Minecraft and follow the rules of the servers you join. Downloads provide launcher software. Players are responsible for their accounts and for backing up worlds before changing versions.</p>
+        <h2>Game and third-party services</h2>
+        <p>Minecraft, Microsoft, Discord and third-party mods have their own terms. You must meet the account and age requirements of each service you use. A local profile does not grant a game licence. <a href="https://www.minecraft.net/eula">Minecraft EULA</a> · <a href="https://discord.com/terms">Discord Terms</a></p>
+        <h2>Accounts and uploads</h2>
+        <p>Link accounts you control. Upload cosmetic images you own or have permission to use. Respect community rules and avoid distributing abusive, infringing, or harmful material.</p>
+        <h2>Premium keys</h2>
+        <p>Premium keys redeem to one Discord account. Some keys have a redemption deadline and grant access for a fixed period. The Wardrobe shows active Premium status.</p>
+        <h2>Software and ownership</h2>
+        <p>DrexClient credits its upstream projects. Included open-source components remain available under their respective licences. Minecraft and related marks belong to their respective owners.</p>
+        <h2>Updates and support</h2>
+        <p>Device, renderer and mod compatibility can vary between releases. These terms apply to use of this site and launcher, subject to rights guaranteed by applicable law. For support, <a href="{{ contact }}">contact TxProNaveenYT on Discord</a>.</p>
+    {% else %}
+        <h2>Remove an account from your launcher</h2>
+        <ol><li>Open the DrexClient account selector.</li><li>Select the account you want to remove.</li><li>Tap the delete icon and confirm.</li></ol>
+        <h2>Unlink a web profile</h2>
+        <ol><li>Sign in to the <a href="{{ panel }}/">Wardrobe</a> with the Discord account you linked.</li><li>Expand <strong>Disconnect profile</strong> beneath the game profile.</li><li>Select <strong>Unlink profile</strong> to remove the link, linked device access, and equipped cosmetic settings.</li></ol>
+        <h2>Account access and other requests</h2>
+        <p>To request deletion of Drex panel records, <a href="{{ contact }}">contact TxProNaveenYT on Discord</a> and include the Discord user ID you use to sign in. Avoid sharing passwords or tokens. Use Discord, Microsoft, or Ely.by account settings to manage data held by those providers.</p>
+        <a class="button quiet" href="{{ github }}/blob/main/dataremoval.md">Launcher removal instructions ↗</a>
+    {% endif %}
+    </article>
+</section>
+{% endblock %}

@@ -1,6 +1,7 @@
 package space.drexclient.launcher.modding.modpacks.api;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.kdt.mcgui.ProgressLayout;
 
@@ -82,7 +83,7 @@ public class ModrinthApi implements ModpackApi{
                     hit.get("project_id").getAsString(),
                     hit.get("title").getAsString(),
                     hit.get("description").getAsString(),
-                    hit.get("icon_url").getAsString()
+                    hit.has("icon_url")&&!hit.get("icon_url").isJsonNull()?hit.get("icon_url").getAsString():""
             );
         }
         if(modrinthSearchResult == null) modrinthSearchResult = new ModrinthSearchResult();
@@ -97,7 +98,6 @@ public class ModrinthApi implements ModpackApi{
 
         JsonArray response = mApiHandler.get(String.format("project/%s/version", item.id), JsonArray.class);
         if(response == null) return null;
-        System.out.println(response);
         String[] names = new String[response.size()];
         String[] mcNames = new String[response.size()];
         String[] urls = new String[response.size()];
@@ -106,11 +106,19 @@ public class ModrinthApi implements ModpackApi{
         for (int i=0; i<response.size(); ++i) {
             JsonObject version = response.get(i).getAsJsonObject();
             names[i] = version.get("name").getAsString();
-            mcNames[i] = version.get("game_versions").getAsJsonArray().get(0).getAsString();
-            urls[i] = version.get("files").getAsJsonArray().get(0).getAsJsonObject().get("url").getAsString();
+            JsonArray gameVersions=version.getAsJsonArray("game_versions");
+            mcNames[i]=gameVersions.size()==0?"":gameVersions.get(0).getAsString();
+            JsonObject selected=null;
+            for(JsonElement entry:version.getAsJsonArray("files")){
+                JsonObject file=entry.getAsJsonObject();
+                if(!file.get("filename").getAsString().endsWith(".mrpack"))continue;
+                if(selected==null)selected=file;
+                if(file.has("primary")&&file.get("primary").getAsBoolean()){selected=file;break;}
+            }
+            if(selected==null) continue;
+            urls[i] = selected.get("url").getAsString();
             // Assume there may not be hashes, in case the API changes
-            JsonObject hashesMap = version.getAsJsonArray("files").get(0).getAsJsonObject()
-                    .get("hashes").getAsJsonObject();
+            JsonObject hashesMap = selected.getAsJsonObject("hashes");
             if(hashesMap == null || hashesMap.get("sha1") == null){
                 hashes[i] = null;
                 continue;
@@ -150,6 +158,11 @@ public class ModrinthApi implements ModpackApi{
             // "Vanilla" pack. Possibly GT:NH, let's try to detect lwjgl3ify
             File lwjgl3ifyJar = Lwjgl3ifyUtils.detectLwjgl3ifyJar(installDestination);
             if(lwjgl3ifyJar != null) return new Lwjgl3ifyLoaderInstaller(lwjgl3ifyJar);
+            if(mcVersion.matches("[0-9][A-Za-z0-9_.+-]{0,60}"))return new LoaderInstaller(){
+                @Override public boolean requiresGuiInstallation(){return false;}
+                @Override public space.drexclient.launcher.instances.InstanceInstaller createInstaller(){return null;}
+                @Override public String installHeadlessly(){return mcVersion;}
+            };
         }
 
         return null;
@@ -160,6 +173,9 @@ public class ModrinthApi implements ModpackApi{
             ModrinthIndex modrinthIndex = Tools.GLOBAL_GSON.fromJson(
                     Tools.read(ZipUtils.getEntryStream(modpackZipFile, "modrinth.index.json")),
                     ModrinthIndex.class);
+            if(modrinthIndex==null || modrinthIndex.formatVersion!=1 || !"minecraft".equals(modrinthIndex.game)
+                    || modrinthIndex.files==null || modrinthIndex.dependencies==null)
+                throw new IOException("Invalid Modrinth modpack index.");
             try {
                 new ModrinthDownloader().startDownloads(modrinthIndex.files, instanceDestination);
             }catch (InterruptedException e) {
@@ -183,14 +199,19 @@ public class ModrinthApi implements ModpackApi{
         }
 
         protected void startDownloads(ModrinthIndex.ModrinthIndexFile[] indexFiles, File instanceDestination) throws IOException, InterruptedException {
-            String absoluteInstancePath = instanceDestination.getAbsolutePath();
             ArrayList<TaskMetadata> taskMetadatas = new ArrayList<>(indexFiles.length);
             for(ModrinthIndex.ModrinthIndexFile file : indexFiles) {
-                File targetPath = new File(instanceDestination, file.path);
-                if(!targetPath.getAbsolutePath().startsWith(absoluteInstancePath)) throw new IOException("Bad path!");
+                if(file.env!=null && "unsupported".equals(file.env.client))continue;
+                File targetPath = ZipUtils.safeDestination(instanceDestination,file.path);
+                if(file.downloads==null || file.downloads.length==0 || file.hashes==null ||
+                        file.hashes.sha1==null || !file.hashes.sha1.matches("[a-fA-F0-9]{40}"))
+                    throw new IOException("Pack file is missing its download or checksum.");
+                URL source=new URL(file.downloads[0]);
+                if(!"https".equals(source.getProtocol())||source.getUserInfo()!=null)
+                    throw new IOException("Pack downloads require HTTPS.");
                 FileUtils.ensureParentDirectory(targetPath);
                 taskMetadatas.add(new TaskMetadata(
-                        targetPath, new URL(file.downloads[0]), // TODO source selection
+                        targetPath, source,
                         file.fileSize, file.hashes.sha1,
                         DownloadMirror.DOWNLOAD_CLASS_NONE
                 ));

@@ -87,6 +87,31 @@ final class GameAccess {
     void text(Object g,String s,int x,int y,int c) throws Exception {
         method(cls("ctx"),"center",cls("font"),String.class,int.class,int.class,int.class).invoke(g,font,s,x,y,c);
     }
+    void scaledText(Object ctx,String text,int x,int y,int color,int scale) throws Exception {
+        if(scale==1){
+            text(ctx,text,x,y,color);
+            return;
+        }
+        Object pose=call(ctx,"matrices");
+        if(modern){
+            Class<?> stack=pose.getClass();
+            stack.getMethod("pushMatrix").invoke(pose);
+            try{
+                stack.getMethod("translate",float.class,float.class).invoke(pose,(float)x,(float)y);
+                stack.getMethod("scale",float.class,float.class).invoke(pose,(float)scale,(float)scale);
+                text(ctx,text,0,0,color);
+            }finally{stack.getMethod("popMatrix").invoke(pose);}
+        }else{
+            call(pose,"pushPose");
+            try{
+                method(pose.getClass(),"translatePose",float.class,float.class,float.class)
+                        .invoke(pose,(float)x,(float)y,0f);
+                method(pose.getClass(),"scalePose",float.class,float.class,float.class)
+                        .invoke(pose,(float)scale,(float)scale,1f);
+                text(ctx,text,0,0,color);
+            }finally{call(pose,"popPose");}
+        }
+    }
     int width(String s) throws Exception{return (int)method(cls("font"),"fontWidth",String.class).invoke(font,s);}
     boolean loaded(String name){
         try{

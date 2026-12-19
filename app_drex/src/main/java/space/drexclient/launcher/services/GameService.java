@@ -7,8 +7,13 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Binder;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
+import android.os.Message;
+import android.os.Messenger;
 import android.os.Process;
+import android.os.RemoteException;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
@@ -19,11 +24,13 @@ import space.drexclient.launcher.R;
 import space.drexclient.launcher.Tools;
 import space.drexclient.launcher.utils.NotificationUtils;
 
-import java.lang.ref.WeakReference;
-
 public class GameService extends Service {
-    private static final WeakReference<Service> sGameService = new WeakReference<>(null);
-    private final LocalBinder mLocalBinder = new LocalBinder();
+    public static final String EXTRA_GAME_PROCESS = "game_process";
+    public static final int MSG_TERMINATE = 1;
+    private final Binder mReadyBinder = new Binder();
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private Messenger mGameProcess;
+    private IBinder.DeathRecipient mGameDeath;
 
     @Override
     public void onCreate() {
@@ -33,10 +40,10 @@ public class GameService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if(intent != null && intent.getBooleanExtra("kill", false)) {
-            stopSelf();
-            Process.killProcess(Process.myPid());
+            terminateGame();
             return START_NOT_STICKY;
         }
+        boolean gameIsAlive = intent == null || watchGameProcess(intent.getParcelableExtra(EXTRA_GAME_PROCESS));
         Intent killIntent = new Intent(getApplicationContext(), GameService.class);
         killIntent.putExtra("kill", true);
         PendingIntent pendingKillIntent = PendingIntent.getService(this, NotificationUtils.PENDINGINTENT_CODE_KILL_GAME_SERVICE
@@ -59,23 +66,60 @@ public class GameService extends Service {
         } else {
             startForeground(NotificationUtils.NOTIFICATION_ID_GAME_SERVICE, notification);
         }
+        if (!gameIsAlive) stopSelf(startId);
         return START_NOT_STICKY; // non-sticky so android wont try restarting the game after the user uses the "Quit" button
     }
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        //At this point in time  only the game runs and the user poofed the window, time to die
-        stopSelf();
-        Process.killProcess(Process.myPid());
+        terminateGame();
     }
 
     @Nullable
     @Override
     public IBinder onBind(Intent intent) {
-        return mLocalBinder;
+        return mReadyBinder;
     }
 
-    public static class LocalBinder extends Binder {
-        public boolean isActive;
+    private boolean watchGameProcess(@Nullable Messenger process) {
+        if (process == null || process.equals(mGameProcess)) return true;
+        clearGameProcess();
+        IBinder binder = process.getBinder();
+        IBinder.DeathRecipient death = () -> mMainHandler.post(() -> {
+            if (process.equals(mGameProcess)) stopSelf();
+        });
+        try {
+            binder.linkToDeath(death, 0);
+        } catch (RemoteException alreadyGone) {
+            return false;
+        }
+        mGameProcess = process;
+        mGameDeath = death;
+        return true;
+    }
+
+    private void clearGameProcess() {
+        if (mGameProcess != null) mGameProcess.getBinder().unlinkToDeath(mGameDeath, 0);
+        mGameProcess = null;
+        mGameDeath = null;
+    }
+
+    private void terminateGame() {
+        stopSelf();
+        if (mGameProcess == null) {
+            Process.killProcess(Process.myPid());
+            return;
+        }
+        try {
+            mGameProcess.send(Message.obtain(null, MSG_TERMINATE));
+        } catch (RemoteException alreadyGone) {
+            // The game process has already exited.
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        clearGameProcess();
+        super.onDestroy();
     }
 }

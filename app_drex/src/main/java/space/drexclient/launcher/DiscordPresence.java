@@ -19,11 +19,12 @@ public final class DiscordPresence {
     private static Activity owner;
     private static FileObserver observer;
     private static String details;
+    private static String gameIgn = "";
     private static long started, lastAttempt;
     private static boolean loaded, active;
 
     private DiscordPresence() {}
-    private static native void publish(String details, long start, String invite, boolean playing);
+    private static native void publish(String details, long start, String invite, boolean playing, String ign);
     private static native int pump();
     private static native void clear();
 
@@ -62,22 +63,23 @@ public final class DiscordPresence {
     }
 
     public static void home(Activity activity) {
-        enter(activity, "Browsing DrexClient Home Page", session(activity));
+        enter(activity, "Browsing DrexClient Home Page", session(activity), "");
     }
 
-    public static void game(Activity activity, String version) {
+    public static void game(Activity activity, String version, String ign) {
         long start = session(activity);
         main.post(() -> {
             if (!activity.isDestroyed() && !activity.isFinishing()) {
-                enter(activity, "Playing Minecraft " + version, start);
+                enter(activity, "Playing Minecraft " + version, start, ign);
             }
         });
     }
 
-    private static void enter(Activity activity, String text, long start) {
+    private static void enter(Activity activity, String text, long start, String ign) {
         if (active && (owner != activity || start != started || !text.equals(details))) stop();
         owner = activity;
         details = text;
+        gameIgn = ign != null && ign.matches("[A-Za-z0-9_]{1,16}") ? ign : "";
         started = start;
         if (observer == null) {
             observer = new FileObserver(activity.getFilesDir().getPath(), FileObserver.CREATE | FileObserver.DELETE) {
@@ -122,9 +124,11 @@ public final class DiscordPresence {
         }
     }
 
+    public static void updateParty(){if(active)send();}
+
     private static void send() {
         lastAttempt = SystemClock.elapsedRealtime();
-        publish(details, started, owner.getString(R.string.drex_discord_url), details.startsWith("Playing Minecraft "));
+        publish(details, started, owner.getString(R.string.drex_discord_url), details.startsWith("Playing Minecraft "), gameIgn);
     }
 
     private static final Runnable tick = new Runnable() {

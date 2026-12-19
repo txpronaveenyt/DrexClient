@@ -109,6 +109,16 @@ JNIEXPORT jint JNICALL Java_space_drexclient_launcher_utils_JREUtils_chdir(JNIEn
 	return retval;
 }
 
+JNIEXPORT jbyteArray JNICALL Java_space_drexclient_launcher_utils_JREUtils_getWorkingDirectory(JNIEnv *env, jclass clazz) {
+    char *path = getcwd(NULL, 0);
+    if (path == NULL) return NULL;
+    jsize length = (jsize) strlen(path);
+    jbyteArray directory = (*env)->NewByteArray(env, length);
+    if (directory != NULL) (*env)->SetByteArrayRegion(env, directory, 0, length, (const jbyte *) path);
+    free(path);
+    return directory;
+}
+
 JNIEnv* get_attached_env(JavaVM* jvm) {
     JNIEnv *jvm_env = NULL;
     jint env_result = (*jvm)->GetEnv(jvm, (void**)&jvm_env, JNI_VERSION_1_4);

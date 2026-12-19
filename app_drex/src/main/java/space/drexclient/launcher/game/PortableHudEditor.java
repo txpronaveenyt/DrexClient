@@ -50,7 +50,7 @@ final class PortableHudEditor {
         GameActivity.setSavedEditorKey(key);
         readout = new TextView(activity);
         readout.setTextColor(0xfffafafa);
-        readout.setBackgroundColor(0xbb211c23);
+        readout.setBackgroundColor(0xbb211923);
         readout.setPadding(dp(6), dp(3), dp(6), dp(3));
         readout.setTextSize(13);
         readout.setVisibility(View.GONE);
@@ -130,7 +130,7 @@ final class PortableHudEditor {
         corner.setAdapter(positions);
         corner.setSelection(prefs.getInt(prefix + "corner", 0));
         panel.addView(corner);
-        return new AlertDialog.Builder(activity).setTitle("Drex Settings • HUD")
+        return new AlertDialog.Builder(activity).setTitle("Drex Vault · HUD")
                 .setView(panel).setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton("Save", (d, w) -> {
                     prefs.edit().putBoolean(prefix + "FPS", fps.isChecked())

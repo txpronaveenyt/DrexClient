@@ -82,8 +82,14 @@ public class Accounts {
 	}
 
     public static Account getCurrent() {
-		String selectedAccount = getSelectedAccount();
-		return loadAccount(new File(Tools.DIR_ACCOUNT_NEW, selectedAccount));
+        return loadById(getSelectedAccount());
+    }
+
+    public static Account loadById(String id) {
+        if (id == null || id.isEmpty() || id.equals(".") || id.equals("..") ||
+                id.indexOf('/') >= 0 || id.indexOf('\\') >= 0) return null;
+        File file = new File(Tools.DIR_ACCOUNT_NEW, id);
+        return file.isFile() ? loadAccount(file) : null;
     }
 
 	private static File pickAccountPath() {

@@ -220,6 +220,10 @@ public class ControlButton extends TextView implements ControlInterface {
     }
 
     private void sendSpecialKey(int keycode, boolean isDown){
+        if(keycode<=-11 && keycode>=-24){
+            CallbackBridge.mobileAction(-11-keycode,isDown);
+            return;
+        }
         switch (keycode) {
             case ControlData.SPECIALBTN_KEYBOARD:
                 if(isDown) GameActivity.switchKeyboardState(false);
